@@ -10,12 +10,19 @@ Implementation status (Phase D):
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 from rich.console import Console
 
+from uzys_synth_consumer.ingestion import (
+    ProcedureError,
+    build_report,
+    load_procedures,
+    render_ingestion_report,
+)
 from uzys_synth_consumer.research import (
     CatalogError,
     load_catalog,
@@ -82,9 +89,120 @@ def research_sources(
 
 
 @app.command()
-def download_data() -> None:
-    """Download via scripts/ingestion/, verify checksum."""
-    raise NotImplementedError("Phase D module 2/8: ingestion — pending")
+def download_data(
+    source: Annotated[
+        str | None,
+        typer.Option("--source", "-s", help="Restrict to one source ID (e.g. mdis)"),
+    ] = None,
+    plan_path: Annotated[
+        Path | None,
+        typer.Option("--plan", help="Path to ingestion_plan.yaml"),
+    ] = None,
+    catalog_path: Annotated[
+        Path | None,
+        typer.Option("--catalog", help="Path to data_sources.yaml for source cross-check"),
+    ] = None,
+    verify_only: Annotated[
+        bool,
+        typer.Option(
+            "--verify-only",
+            help="Skip plan display; only verify existing files against checksum records",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
+) -> None:
+    """List per-source download procedures and verify already-downloaded files.
+
+    This command never contacts external portals. It renders the manual
+    procedure for each source (auth, steps, expected output) and, when files
+    already exist under ``data/raw/{source}/``, runs SHA-256 verification
+    against any checksum records under ``scripts/checksum/{source}.sha256``.
+    """
+    try:
+        procedures = load_procedures(plan_path)
+    except ProcedureError as exc:
+        _fail(str(exc))
+        return
+
+    catalog_source_ids: set[str] | None = None
+    if catalog_path is not None or source is not None:
+        try:
+            catalog = load_catalog(catalog_path)
+            catalog_source_ids = set(catalog.sources.keys())
+        except CatalogError as exc:
+            _fail(f"Cannot cross-check sources: {exc}")
+            return
+
+    selected_ids = _select_sources(procedures.keys(), source, catalog_source_ids)
+    if not selected_ids:
+        _fail(
+            f"No procedures match source filter {source!r}. "
+            f"Available: {sorted(procedures.keys())}"
+        )
+        return
+
+    reports = [build_report(sid, procedures[sid]) for sid in selected_ids]
+
+    if verify_only:
+        mismatches = [r for r in reports if r.status.value == "mismatch"]
+        if mismatches:
+            failed_ids = ", ".join(r.source_id for r in mismatches)
+            _fail(f"Checksum mismatch in: {failed_ids}")
+        return
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "reports": [_report_to_dict(r) for r in reports],
+            "source_count": len(reports),
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        return
+
+    console = Console()
+    console.print(render_ingestion_report(reports))
+
+
+def _select_sources(
+    available: Iterable[str],
+    source_filter: str | None,
+    catalog_ids: set[str] | None,
+) -> list[str]:
+    """Compute the ordered, deduplicated list of source IDs to report on."""
+    selected = list(available)
+    if source_filter is not None:
+        selected = [s for s in selected if s == source_filter]
+    if catalog_ids is not None:
+        selected = [s for s in selected if s in catalog_ids]
+    return sorted(set(selected))
+
+
+def _report_to_dict(report: Any) -> dict[str, Any]:
+    """Project an IngestionReport into a JSON-safe dict (paths -> str)."""
+    return {
+        "source_id": report.source_id,
+        "status": report.status.value,
+        "destination_dir": str(report.procedure.destination_dir),
+        "auth_required": report.procedure.auth_required,
+        "script_path": (
+            str(report.procedure.script_path)
+            if report.procedure.script_path is not None
+            else None
+        ),
+        "step_count": len(report.procedure.steps),
+        "first_step": (
+            report.procedure.steps[0].description if report.procedure.steps else None
+        ),
+        "files": [
+            {
+                "path": str(f.path),
+                "size_bytes": f.size_bytes,
+                "sha256": f.sha256,
+                "expected_sha256": f.expected_sha256,
+                "verified": f.verified,
+            }
+            for f in report.files
+        ],
+    }
 
 
 @app.command()
