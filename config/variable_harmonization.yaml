@@ -128,19 +128,50 @@ source_mappings:
       notes: TODO verify
 
   nia_digital_divide:
+    # Mapped against the real 2025 codebook (sheet "변수정보" of
+    # 2025_01_general_public.xlsx). The NIA file ships 244 columns; the eight
+    # ADQ-prefixed columns (자료분류용 질문) carry the demographic vars and
+    # `WT` carries the design weight. See docs/DATA_CATALOG.md for citation.
     age:
-      source_var: 연령
+      source_var: ADQ1
+      notes: Continuous 만 나이 (years). Range observed 7-100 in 2025 general_public stratum.
     gender:
-      source_var: 성별
+      source_var: ADQ2
       value_map: {1: male, 2: female}
     region:
-      source_var: 시도
+      source_var: ADQ101
+      value_map:
+        {1: seoul, 2: busan, 3: daegu, 4: incheon, 5: gwangju, 6: daejeon,
+         7: ulsan, 8: sejong, 9: gyeonggi, 10: gangwon, 11: chungbuk,
+         12: chungnam, 13: jeonbuk, 14: jeonnam, 15: gyeongbuk, 16: gyeongnam,
+         17: jeju}
     household_size:
-      source_var: 가구원수
-      notes: TODO verify
+      source_var: ADQ8_1
+      value_map: {1: 1, 2: 2}
+      notes: >-
+        CENSORED — NIA public-use file only distinguishes 1인가구 (1) vs
+        다인가구 (2). 다인가구 coded as 2 (lower bound); true mean ~2.8 per
+        KOSIS 2024 가구원수 distribution. Downstream synthpop must smooth.
     income_monthly_krw:
-      source_var: 소득
-      notes: TODO verify
+      source_var: ADQ9
+      value_map:
+        {1: 500000, 2: 1500000, 3: 2500000, 4: 3500000, 5: 4500000,
+         6: 5500000, 7: 6500000, 8: 7500000, 9: 8500000, 10: 9500000,
+         11: 10500000}
+      notes: 11-band 가구 월평균 소득 mapped to band midpoint (KRW).
     weight:
-      source_var: 가중치
-      notes: TODO verify
+      source_var: WT
+      notes: NIA design weight (가중치); normalized to sample size (mean=1.0, range 0.25-2.18 in 2025 stratum 1).
+    education:
+      source_var: ADQ4
+      value_map: {1: elementary, 2: middle, 3: high, 4: university_plus}
+    employment:
+      source_var: ADQ3
+      value_map:
+        {1: employed, 2: employed, 3: employed, 4: employed, 5: employed,
+         6: employed, 7: employed, 8: employed, 9: employed, 10: employed,
+         11: out_of_labor_force, 12: out_of_labor_force, 13: out_of_labor_force,
+         14: unemployed, 9997: employed}
+      notes: >-
+        15-cat occupation collapsed per docs/METHODOLOGY.md (1-10 + 9997=employed;
+        11 전업주부 / 12-13 학생 = out_of_labor_force; 14 무직/은퇴 = unemployed).

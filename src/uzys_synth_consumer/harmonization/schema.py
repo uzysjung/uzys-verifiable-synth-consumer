@@ -53,13 +53,9 @@ class CanonicalVariable(BaseModel):
                     f"but declares a range — use categories instead"
                 )
         if self.type == VariableType.NUMERIC and self.range is None:
-            raise ValueError(
-                f"canonical variable {self.name!r} is numeric but declares no range"
-            )
+            raise ValueError(f"canonical variable {self.name!r} is numeric but declares no range")
         if self.type == VariableType.NUMERIC and self.categories is not None:
-            raise ValueError(
-                f"canonical variable {self.name!r} is numeric but declares categories"
-            )
+            raise ValueError(f"canonical variable {self.name!r} is numeric but declares categories")
         return self
 
 
@@ -69,13 +65,14 @@ class SourceMapping(BaseModel):
     ``value_map`` is required when the canonical variable is categorical and
     the source encodes categories numerically (e.g. SEX=1 → male). When the
     source already uses string codes that match the canonical categories,
-    ``value_map`` may be omitted.
+    ``value_map`` may be omitted. Numeric ``value_map`` values support
+    transforms like banded-age → midpoint years or banded-income → KRW.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     source_var: str = Field(..., min_length=1)
-    value_map: dict[str | int, str] | None = None
+    value_map: dict[str | int, str | int | float] | None = None
     notes: str | None = None
 
 
@@ -92,9 +89,7 @@ class HarmonizationConfig(BaseModel):
         names = [v.name for v in self.canonical_variables]
         duplicates = {n for n in names if names.count(n) > 1}
         if duplicates:
-            raise ValueError(
-                f"duplicate canonical variable names: {sorted(duplicates)}"
-            )
+            raise ValueError(f"duplicate canonical variable names: {sorted(duplicates)}")
         return self
 
     @model_validator(mode="after")
@@ -104,13 +99,10 @@ class HarmonizationConfig(BaseModel):
         for source_id, mappings in self.source_mappings.items():
             unknown = set(mappings.keys()) - canonical_names
             if unknown:
-                offenders.append(
-                    f"{source_id}: {sorted(unknown)}"
-                )
+                offenders.append(f"{source_id}: {sorted(unknown)}")
         if offenders:
             raise ValueError(
-                "source_mappings reference unknown canonical variables: "
-                + "; ".join(offenders)
+                "source_mappings reference unknown canonical variables: " + "; ".join(offenders)
             )
         return self
 
