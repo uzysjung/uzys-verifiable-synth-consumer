@@ -23,19 +23,21 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 |---|---|
 | Phase 1 — Research (12 deep-research axes) | ✅ complete (`/.omo/ulw-research/20260722-104725/`) |
 | Phase C — Scaffold | ✅ complete |
-| Phase D — Implementation | modules 1-3 ✅, modules 4-8 ⏳ pending on real-data acquisition |
-| Phase E — Real data ingestion | next (NIA data.go.kr is the auth-free starting point) |
+| Phase D — Implementation | modules 1-4 ✅ (research, ingestion, harmonization, population stub), modules 5-8 ⏳ pending |
+| Phase E — Real data ingestion | ✅ NIA 2025 (7 strata, 15.9 MB, SHA-256 verified) |
 
-Three CLI commands are working today:
+Four CLI commands are working today:
 
 ```
 uzys research-sources            # survey MDIS/KISDI/KCA/NIA catalog
 uzys download-data               # show per-source download procedure + verify checksums
 uzys validate-raw-data           # validate variable harmonization coverage
+uzys build-population --dry-run  # load + harmonize NIA XLSX (synthpop pending R install)
 ```
 
-Five more (`build-population`, `validate-population`, `evaluate-service`,
-`robustness-test`, `generate-report`) are stubbed pending real data.
+Four more (`build-population` full synthesis, `validate-population`,
+`evaluate-service`, `robustness-test`, `generate-report`) are stubbed pending
+the synthpop/simPop R bridge or downstream modules.
 
 ## Install
 
@@ -64,7 +66,7 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **91 tests passing**, 16 source files, mypy strict.
+Current baseline: **124 tests passing**, 21 source files, mypy strict.
 
 ## Architecture
 
@@ -74,7 +76,7 @@ src/uzys_synth_consumer/
 ├── research/                 # ✅ config/data_sources.yaml catalog
 ├── ingestion/                # ✅ config/ingestion_plan.yaml procedures + SHA-256 verify
 ├── harmonization/            # ✅ config/variable_harmonization.yaml mappings
-├── population/               # ⏳ synthpop/simPop via rpy2 (pending data)
+├── population/               # ✅ NIA loader + harmonization (synthpop R bridge stubbed)
 ├── evaluation/               # ⏳ 10-step validation suite (pending data)
 ├── decision/                 # ⏳ biogeme MXL choice model (pending data)
 ├── llm/                      # ⏳ pydantic-ai Pattern 1 (pending data)
