@@ -1,9 +1,9 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-22T14:10:00+09:00
+- Updated: 2026-07-22T14:35:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: 85242b1 (verification gate baseline locked)
+- Commit: 58f417e (Phase D module 1/8 complete)
 - Working tree: clean
 - Open PRs: none
 
@@ -26,14 +26,27 @@ Phase C (implementation handoff) produced:
 - `.gitignore` (data/raw, node_modules, etc.)
 - `MEMORY.md` (this file's sibling — durable facts)
 
+## Phase D progress
+
+Module 1/8 ✅ `research/` — commit 58f417e
+- `src/uzys_synth_consumer/research/{schema,loader,display,__init__}.py`
+- `uzys research-sources` command wired with --catalog/-c, --json, --validate-only
+- 26 tests, all green (schema invariants + loader contract + real-catalog regression + CLI smoke)
+- Patterns established for subsequent modules: PEP 593 Annotated Typer pattern,
+  CatalogError with chained cause, central _fail() for clean exit codes
+
+Modules 2-8 ⏳ pending — `download_data` / `validate_raw_data` / `build_population` /
+`validate_population` / `evaluate_service` / `robustness_test` / `generate_report`
+all still raise NotImplementedError.
+
 ## Verified
 
-- `uv sync --all-extras` resolves cleanly (uv.lock committed, 5084 lines)
+- `uv sync --all-extras` resolves cleanly (uv.lock committed, 5095 lines)
 - biogeme 3.3.3, pydantic-ai 2.15.0, polars 1.43.0, typer 0.27.0, rpy2 3.6.5, statsmodels 0.14.6
 - `uv run poe lint`     → All checks passed (ruff 0.15.22)
-- `uv run poe typecheck` → Success: no issues in 2 source files (mypy)
-- `uv run poe test`     → 0 tests collected, 0 failures (tests/ has only README)
-- Git tree clean at commit 85242b1
+- `uv run poe typecheck` → Success: no issues in 6 source files (mypy strict)
+- `uv run poe test`     → 26 passed in 0.23s
+- Manual CLI smoke confirmed: Rich table, JSON, validate-only, error exit all behave correctly
 
 ## Scaffold fixes applied (commit 85242b1)
 
@@ -77,25 +90,19 @@ Phase C (implementation handoff) produced:
 
 ## Next action
 
-**Decision point** — three viable branches:
+**Phase D module 2/8 — `ingestion/`** (per planned order)
 
-### Option A: Implement `research/` module (planned next per Phase D order)
-- Simplest of 8 modules — YAML metadata refresh from `config/data_sources.yaml`
-- Wires `uzys research-sources` CLI command (currently raises NotImplementedError)
-- Vertical slice: Pydantic schema for data source + CLI command + unit tests
-- ~1-2 hours, low risk, sets patterns for subsequent modules
+Implement `uzys download-data` command. Scope:
+- Per-source download script scaffold under `scripts/ingestion/{source}.sh`
+- SHA-256 checksum files under `scripts/checksum/{source}.sha256`
+- Pydantic schema for download result (URL, expected_size, checksum_verified)
+- CLI command wires the orchestration (does NOT auto-download — presents plan + manual steps)
+- 5-10 tests
 
-### Option B: Fill documentation gaps (lower-risk, parallel-track)
-- `README.md` (currently 1-line default; needs project intro per PRD scope)
-- `AGENTS.md` FILL sections (project context template — currently placeholder)
-- `docs/MODEL_CARD.md` skeleton
-- ~30 min, no code risk, helps new-contributor onboarding
-
-### Option C: Start another module first (user choice)
-- `ingestion/`, `harmonization/`, `population/`, `evaluation/`, `decision/`, `llm/`, `reporting/`
-- All are higher-complexity than `research/`; would deviate from planned Phase D order
-
-**Recommendation**: Option A — `research/` module, because it's the planned next step, lowest risk, and establishes the architectural pattern (Pydantic schemas + Typer command wiring + unit tests) that all subsequent modules will follow.
+**Key constraint (A10 governance)**: actual download requires user
+authentication on each portal (MDIS ONE-ID, KISDI email consent, KCA 10-day
+review, NIA data.go.kr). The command therefore documents and verifies the
+plan rather than executing bulk downloads autonomously.
 
 ## References
 
