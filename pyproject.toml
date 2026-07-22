@@ -59,6 +59,7 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.6.0",                 # Linting + formatting
     "mypy>=1.10",                  # Type checking
+    "types-PyYAML>=6.0",           # Mypy stubs for PyYAML
     "poethepoet>=0.48.0",          # Task runner (Poe the Poet; dist name has no space)
     "ipython>=8.27",               # REPL for exploration
 ]
@@ -137,7 +138,7 @@ ignore = [
 "tests/**" = ["B011"]  # assert statements OK in tests
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
