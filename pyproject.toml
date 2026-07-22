@@ -21,6 +21,7 @@ classifiers = [
 dependencies = [
     # --- Data stack ---
     "polars>=1.43.0",          # DataFrame, lazy exec, type-safe
+    "fastexcel>=0.12",         # XLSX reader (Rust calamine) — required by polars read_excel for .xlsx
     "pyarrow>=25.0.0",         # Columnar format, schema
     "duckdb>=1.5.4",           # In-process OLAP on Parquet
 

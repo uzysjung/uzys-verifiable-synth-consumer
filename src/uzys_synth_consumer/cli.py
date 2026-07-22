@@ -2,8 +2,11 @@
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
-* ``download-data`` / ``validate-raw-data`` / ``build-population`` /
-  ``validate-population`` / ``evaluate-service`` / ``robustness-test`` /
+* ``download-data`` / ``validate-raw-data`` — ✅ implemented
+* ``build-population`` — ✅ implemented (stub mode: loader + harmonization;
+  synthpop/simPop R bridge raises ``SynthesizerNotAvailableError`` until
+  R is installed — use ``--dry-run`` for loader-only validation)
+* ``validate-population`` / ``evaluate-service`` / ``robustness-test`` /
   ``generate-report`` — pending, raise NotImplementedError.
 """
 
@@ -30,6 +33,14 @@ from uzys_synth_consumer.ingestion import (
     load_default_checksum_records,
     load_procedures,
     render_ingestion_report,
+)
+from uzys_synth_consumer.population import (
+    LoadError,
+    SynthesizerNotAvailableError,
+    apply_harmonization,
+    load_nia_digital_divide,
+    render_population_summary,
+    synthesize_population,
 )
 from uzys_synth_consumer.research import (
     CatalogError,
@@ -78,8 +89,7 @@ def research_sources(
     if as_json:
         payload: dict[str, Any] = {
             "sources": [
-                summary_for_source(sid, catalog.sources[sid])
-                for sid in sorted(catalog.sources)
+                summary_for_source(sid, catalog.sources[sid]) for sid in sorted(catalog.sources)
             ],
             "source_count": len(catalog.sources),
             "governance": {
@@ -144,8 +154,7 @@ def download_data(
     selected_ids = _select_sources(procedures.keys(), source, catalog_source_ids)
     if not selected_ids:
         _fail(
-            f"No procedures match source filter {source!r}. "
-            f"Available: {sorted(procedures.keys())}"
+            f"No procedures match source filter {source!r}. Available: {sorted(procedures.keys())}"
         )
         return
 
@@ -201,14 +210,10 @@ def _report_to_dict(report: Any) -> dict[str, Any]:
         "destination_dir": str(report.procedure.destination_dir),
         "auth_required": report.procedure.auth_required,
         "script_path": (
-            str(report.procedure.script_path)
-            if report.procedure.script_path is not None
-            else None
+            str(report.procedure.script_path) if report.procedure.script_path is not None else None
         ),
         "step_count": len(report.procedure.steps),
-        "first_step": (
-            report.procedure.steps[0].description if report.procedure.steps else None
-        ),
+        "first_step": (report.procedure.steps[0].description if report.procedure.steps else None),
         "files": [
             {
                 "path": str(f.path),
@@ -317,9 +322,140 @@ def validate_raw_data(
 
 
 @app.command()
-def build_population() -> None:
-    """Synthetic population via synthpop/simPop weighted synthesis."""
-    raise NotImplementedError("Phase D module 4/8: population — pending")
+def build_population(
+    source: Annotated[
+        str,
+        typer.Option("--source", "-s", help="Source ID (e.g. nia_digital_divide)"),
+    ] = "nia_digital_divide",
+    year: Annotated[
+        int,
+        typer.Option("--year", help="Data year (e.g. 2025)"),
+    ] = 2025,
+    method: Annotated[
+        str,
+        typer.Option("--method", help="synthpop method: cart | sample | parametric"),
+    ] = "cart",
+    stratum: Annotated[
+        str,
+        typer.Option(
+            "--stratum",
+            help="NIA stratum slug (general_public | farmers_fishers | disabled | ...)",
+        ),
+    ] = "general_public",
+    data_root: Annotated[
+        Path,
+        typer.Option(
+            "--data-root",
+            help="Root directory for raw data (default: data/raw)",
+        ),
+    ] = Path("data/raw"),
+    config_path: Annotated[
+        Path | None,
+        typer.Option("--config", help="Path to variable_harmonization.yaml"),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Load + harmonize only; do not invoke the synthpop synthesizer",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
+) -> None:
+    """Load raw microdata, apply harmonization, optionally synthesize.
+
+    In stub mode (no R / rpy2), this command loads + harmonizes by default
+    and only attempts synthesis when --dry-run is omitted. The loader stage
+    is enough to verify the end-to-end mapping for module 5 (validation suite)
+    development.
+    """
+    try:
+        config = load_harmonization(config_path)
+    except HarmonizationError as exc:
+        _fail(str(exc))
+        return
+
+    source_path = _resolve_nia_path(data_root, source, year, stratum)
+    if source_path is None:
+        _fail(
+            f"No {source} file found under {data_root}/{source}/{year}/ "
+            f"for stratum {stratum!r}. Run `uzys download-data --source {source}` first."
+        )
+        return
+
+    try:
+        raw_df = load_nia_digital_divide(source_path)
+    except LoadError as exc:
+        _fail(str(exc))
+        return
+
+    try:
+        canonical_df = apply_harmonization(raw_df, source, config)
+    except LoadError as exc:
+        _fail(f"Harmonization failed for {source}: {exc}")
+        return
+
+    if dry_run:
+        if as_json:
+            payload: dict[str, Any] = {
+                "source_id": source,
+                "source_year": year,
+                "stratum": stratum,
+                "path": str(source_path),
+                "n_records": canonical_df.height,
+                "columns": canonical_df.columns,
+                "null_counts": {c: int(canonical_df[c].null_count()) for c in canonical_df.columns},
+            }
+            typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+            return
+
+        console = Console()
+        console.print(render_population_summary(canonical_df, source_id=source, source_year=year))
+        return
+
+    try:
+        synthetic_df = synthesize_population(canonical_df, method=method)
+    except SynthesizerNotAvailableError as exc:
+        _fail(str(exc))
+        return
+    except NotImplementedError as exc:
+        _fail(str(exc))
+        return
+
+    if as_json:
+        synth_payload: dict[str, Any] = {
+            "source_id": source,
+            "method": method,
+            "n_input": canonical_df.height,
+            "n_synthetic": synthetic_df.height,
+        }
+        typer.echo(json.dumps(synth_payload, ensure_ascii=False, indent=2))
+        return
+
+    console = Console()
+    console.print(
+        render_population_summary(
+            synthetic_df,
+            source_id=f"{source} (synthetic, {method})",
+            source_year=year,
+        )
+    )
+
+
+def _resolve_nia_path(data_root: Path, source: str, year: int, stratum: str) -> Path | None:
+    """Locate the NIA XLSX for a given stratum under the conventional layout."""
+    if source != "nia_digital_divide":
+        return None
+
+    year_dir = data_root / source / str(year)
+    if not year_dir.is_dir():
+        return None
+
+    # Convention: 2025_{NN}_{slug}.xlsx — match by slug suffix.
+    candidates = sorted(year_dir.glob(f"*_{stratum}.xlsx"))
+    if not candidates:
+        return None
+    return candidates[0]
 
 
 @app.command()
