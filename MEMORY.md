@@ -6,7 +6,7 @@
 
 **Project**: `uzys-verifiable-synth-consumer` — Verifiable synthetic Korean consumer agent framework.
 **License**: GPL-2.0-only.
-**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) complete; Phase D (implementation) pending.
+**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) + Phase D modules 1-3 + Path B (docs) + Path C (NIA data acquired) complete. Phase D modules 4-8 pending.
 
 ## Core invariant — LLM never produces numerics
 
@@ -16,18 +16,25 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 
 ## Stack & commands
 
-- **Language**: Python 3.11+ (with R bridge via rpy2 for synthpop/simPop)
-- **Package manager**: uv (lockfile `uv.lock` — generated on first `uv sync`)
+- **Language**: Python ≥ 3.12 (biogeme 3.3.3 constraint; was 3.11+ — bumped in commit 85242b1)
+- **Package manager**: uv (lockfile `uv.lock` — 5095 lines, all extras resolved)
 - **Build**: hatchling
-- **CLI entry**: `uzys <command>` (Typer app at `src/uzys_synth_consumer/cli.py`)
+- **CLI entry**: `uzys <command>` (Typer 0.27 + Rich 15, Annotated pattern)
 
-| Command | Purpose |
-|---|---|
-| `uv sync` | Install deps, generate uv.lock |
-| `uv run poe lint` | Ruff lint |
-| `uv run poe typecheck` | mypy strict |
-| `uv run poe test` | pytest (unit + statistical + integration) |
-| `uv run uzys <subcommand>` | 8 subcommands: research-sources, download-data, validate-raw-data, build-population, validate-population, evaluate-service, robustness-test, generate-report |
+| Command | Status | Purpose |
+|---|---|---|
+| `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
+| `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
+| `uv run poe typecheck` | – | mypy strict |
+| `uv run poe test` | – | pytest (98 tests, all green at HEAD) |
+| `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
+| `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
+| `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
+| `uzys build-population` | ⏳ | synthpop/simPop via rpy2 (pending module 4) |
+| `uzys validate-population` | ⏳ | 10-step validation suite (pending module 5) |
+| `uzys evaluate-service` | ⏳ | biogeme MXL + LLM (pending module 6) |
+| `uzys robustness-test` | ⏳ | 5×2×3 stability battery (pending module 7) |
+| `uzys generate-report` | ⏳ | HTML/PDF (pending module 8) |
 
 ## Architectural decisions (load-bearing)
 
@@ -60,12 +67,22 @@ All four must pass before commit.
 
 ## Korean data sources (4 anchors, all accessible)
 
-| Source | Access | License |
-|---|---|---|
-| MDIS (5 surveys) | ONE-ID login (Korean residency required; user-confirmed working) | 통계법 — no redistribution |
-| KISDI 한국미디어패널 | Email + purpose, immediate | 공공누리 2유형 |
-| KCA 소비생활지표 | 10-day application review | Academic only, no redistribution |
-| NIA 디지털정보격차 | data.go.kr XLSX, immediate | 공공저작물 2유형 (non-commercial) |
+| Source | Access | License | Local data |
+|---|---|---|---|
+| MDIS (5 surveys) | ONE-ID login (Korean residency required; user-confirmed working) | 통계법 — no redistribution | none yet |
+| KISDI 한국미디어패널 | Email + purpose, immediate | 공공누리 2유형 | none yet |
+| KCA 소비생활지표 | 10-day application review | Academic only, no redistribution | none yet |
+| NIA 디지털정보격차 | data.go.kr XLSX, immediate | 공공저작물 2유형 (non-commercial) | ✅ 2025 (7 strata, 15.9 MB, verified) |
+
+## Architectural patterns established (Phase D modules 1-3)
+
+- PEP 593 `Annotated[T, typer.Option(...)]` (Typer 0.27 / Click 8.4+ — avoids ruff B008)
+- `StrEnum` for status enums (Python 3.11+ idiom, ruff UP042)
+- `model_validator(mode="after")` for cross-field consistency (no field-order coupling)
+- Pydantic v2 `ConfigDict(extra="forbid")` for trust boundaries, `extra="allow"` only for genuinely heterogeneous data
+- Exception chaining pattern: `raise CatalogError(...) from FileNotFoundError(...)`
+- Central `_fail()` helper in `cli.py` for uniform stderr + `typer.Exit(code=1)`
+- File-name convention: `scripts/checksum/{source_id}.sha256` must match canonical source_id from data_sources.yaml
 
 ## Key references (pointers, not copies)
 
