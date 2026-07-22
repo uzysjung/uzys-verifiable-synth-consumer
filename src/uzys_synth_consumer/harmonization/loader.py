@@ -33,16 +33,12 @@ def load_harmonization(path: Path | None = None) -> HarmonizationConfig:
     try:
         raw_text = resolved.read_text(encoding="utf-8")
     except OSError as exc:
-        raise HarmonizationError(
-            f"Unable to read harmonization config {resolved}: {exc}"
-        ) from exc
+        raise HarmonizationError(f"Unable to read harmonization config {resolved}: {exc}") from exc
 
     try:
         raw_data = yaml.safe_load(raw_text)
     except yaml.YAMLError as exc:
-        raise HarmonizationError(
-            f"YAML parse error in {resolved}: {exc}"
-        ) from exc
+        raise HarmonizationError(f"YAML parse error in {resolved}: {exc}") from exc
 
     if not isinstance(raw_data, dict):
         raise HarmonizationError(
@@ -53,6 +49,4 @@ def load_harmonization(path: Path | None = None) -> HarmonizationConfig:
     try:
         return HarmonizationConfig.model_validate(raw_data)
     except ValidationError as exc:
-        raise HarmonizationError(
-            f"Schema validation failed for {resolved}:\n{exc}"
-        ) from exc
+        raise HarmonizationError(f"Schema validation failed for {resolved}:\n{exc}") from exc

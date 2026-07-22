@@ -20,9 +20,7 @@ class TestValidateRawDataCommand:
     def test_default_invocation_lists_coverage(
         self, runner: CliRunner, real_config_path: Path
     ) -> None:
-        result = runner.invoke(
-            app, ["validate-raw-data", "--config", str(real_config_path)]
-        )
+        result = runner.invoke(app, ["validate-raw-data", "--config", str(real_config_path)])
         assert result.exit_code == 0, result.stderr
         assert "Variable Harmonization Coverage" in result.stdout
 
@@ -40,9 +38,7 @@ class TestValidateRawDataCommand:
         assert blocking == []
 
     def test_missing_config_exits_nonzero(self, runner: CliRunner, tmp_path: Path) -> None:
-        result = runner.invoke(
-            app, ["validate-raw-data", "--config", str(tmp_path / "nope.yaml")]
-        )
+        result = runner.invoke(app, ["validate-raw-data", "--config", str(tmp_path / "nope.yaml")])
         assert result.exit_code == 1
         assert "not found" in result.stderr.lower()
 

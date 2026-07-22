@@ -29,12 +29,15 @@ class TestDownloadDataCommand:
         result = runner.invoke(app, invocation_args)
         assert result.exit_code == 0, result.stderr
         assert "Raw Data Ingestion Status" in result.stdout
-        for source in ("mdis", "kisdi_media_panel", "kca_consumer_indicators", "nia_digital_divide"):
+        for source in (
+            "mdis",
+            "kisdi_media_panel",
+            "kca_consumer_indicators",
+            "nia_digital_divide",
+        ):
             assert source in result.stdout
 
-    def test_source_filter_restricts_output(
-        self, runner: CliRunner, real_plan_path: Path
-    ) -> None:
+    def test_source_filter_restricts_output(self, runner: CliRunner, real_plan_path: Path) -> None:
         result = runner.invoke(
             app, ["download-data", "--plan", str(real_plan_path), "--source", "kisdi_media_panel"]
         )
@@ -52,12 +55,8 @@ class TestDownloadDataCommand:
         assert result.exit_code == 1
         assert "no procedures match" in result.stderr.lower()
 
-    def test_json_flag_emits_valid_payload(
-        self, runner: CliRunner, real_plan_path: Path
-    ) -> None:
-        result = runner.invoke(
-            app, ["download-data", "--plan", str(real_plan_path), "--json"]
-        )
+    def test_json_flag_emits_valid_payload(self, runner: CliRunner, real_plan_path: Path) -> None:
+        result = runner.invoke(app, ["download-data", "--plan", str(real_plan_path), "--json"])
         assert result.exit_code == 0, result.stderr
         payload = json.loads(result.stdout)
         assert payload["source_count"] == 4
@@ -69,9 +68,7 @@ class TestDownloadDataCommand:
         }
 
     def test_missing_plan_file_exits_nonzero(self, runner: CliRunner, tmp_path: Path) -> None:
-        result = runner.invoke(
-            app, ["download-data", "--plan", str(tmp_path / "nope.yaml")]
-        )
+        result = runner.invoke(app, ["download-data", "--plan", str(tmp_path / "nope.yaml")])
         assert result.exit_code == 1
         assert "not found" in result.stderr.lower()
 

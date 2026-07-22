@@ -19,34 +19,36 @@ from uzys_synth_consumer.research.schema import SourceMetadata, SourcesCatalog
 
 
 def _build_catalog() -> SourcesCatalog:
-    return SourcesCatalog.model_validate({
-        "sources": {
-            "src_a": {
-                "description": "Source A",
-                "operator": "Op A",
-                "latest_year": 2024,
-                "sample_size": {"total": 1500},
+    return SourcesCatalog.model_validate(
+        {
+            "sources": {
+                "src_a": {
+                    "description": "Source A",
+                    "operator": "Op A",
+                    "latest_year": 2024,
+                    "sample_size": {"total": 1500},
+                },
+                "src_b": {
+                    "description": "Source B",
+                    "operator": "Op B",
+                    "sample_size": {"households": 3956, "individuals": 8411},
+                },
             },
-            "src_b": {
-                "description": "Source B",
-                "operator": "Op B",
-                "sample_size": {"households": 3956, "individuals": 8411},
+            "common": {
+                "redistributable": False,
+                "raw_data_in_git": False,
+                "citation_required": True,
+                "use_purpose_restriction": "학술",
+                "reidentification_risk": "Rocher 2019",
+                "pipa_scope": "PIPA",
+                "safe_harbor_pattern": {
+                    "committed_to_git": ["scripts"],
+                    "local_only_gitignored": ["raw"],
+                    "verification": "verify.sh",
+                },
             },
-        },
-        "common": {
-            "redistributable": False,
-            "raw_data_in_git": False,
-            "citation_required": True,
-            "use_purpose_restriction": "학술",
-            "reidentification_risk": "Rocher 2019",
-            "pipa_scope": "PIPA",
-            "safe_harbor_pattern": {
-                "committed_to_git": ["scripts"],
-                "local_only_gitignored": ["raw"],
-                "verification": "verify.sh",
-            },
-        },
-    })
+        }
+    )
 
 
 class TestSummaryForSource:

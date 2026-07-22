@@ -10,7 +10,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_PLAN_PATH = REPO_ROOT / "config" / "ingestion_plan.yaml"
 
-EXPECTED_PROCEDURE_IDS = {"mdis", "kisdi_media_panel", "kca_consumer_indicators", "nia_digital_divide"}
+EXPECTED_PROCEDURE_IDS = {
+    "mdis",
+    "kisdi_media_panel",
+    "kca_consumer_indicators",
+    "nia_digital_divide",
+}
 
 
 @pytest.fixture

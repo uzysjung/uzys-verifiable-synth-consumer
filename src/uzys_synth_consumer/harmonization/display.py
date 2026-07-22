@@ -51,9 +51,7 @@ def render_gap_report(
         table.add_row(source_id, "[dim](no mapping block)[/dim]", "-", todos or "-")
 
     fully_covered = sorted(
-        s
-        for s in todo_mappings
-        if s not in reported_sources and s not in unmapped_sources
+        s for s in todo_mappings if s not in reported_sources and s not in unmapped_sources
     )
     for source_id in fully_covered:
         todos = ", ".join(todo_mappings.get(source_id, []))

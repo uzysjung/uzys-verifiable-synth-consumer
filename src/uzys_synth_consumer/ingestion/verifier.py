@@ -93,9 +93,7 @@ class ChecksumLoadError(Exception):
     """Raised when a checksum file cannot be parsed."""
 
 
-def load_checksum_records(
-    checksum_file: Path, base_dir: Path
-) -> dict[Path, str]:
+def load_checksum_records(checksum_file: Path, base_dir: Path) -> dict[Path, str]:
     """Parse a sha256sum-format file into ``{absolute_path -> expected_digest}``.
 
     The filenames inside the checksum file are interpreted relative to
@@ -110,9 +108,7 @@ def load_checksum_records(
     try:
         text = checksum_file.read_text(encoding="utf-8")
     except OSError as exc:
-        raise ChecksumLoadError(
-            f"Unable to read checksum file {checksum_file}: {exc}"
-        ) from exc
+        raise ChecksumLoadError(f"Unable to read checksum file {checksum_file}: {exc}") from exc
 
     for _line_no, raw_line in enumerate(text.splitlines(), start=1):
         parsed = parse_checksum_line(raw_line)

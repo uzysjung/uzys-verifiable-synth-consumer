@@ -68,9 +68,7 @@ class IngestionProcedure(BaseModel):
         orders = [s.order for s in steps]
         expected = list(range(1, len(steps) + 1))
         if orders != expected:
-            raise ValueError(
-                f"steps.order must be 1..N contiguous; got {orders}"
-            )
+            raise ValueError(f"steps.order must be 1..N contiguous; got {orders}")
         return steps
 
 
@@ -113,7 +111,5 @@ class IngestionReport(BaseModel):
     def _status_must_be_consistent_with_files(self) -> IngestionReport:
         """Reject off-by-one planner bugs where NO_DATA is set with files attached."""
         if self.status is IngestionStatus.NO_DATA and self.files:
-            raise ValueError(
-                f"status is NO_DATA but {len(self.files)} files were attached"
-            )
+            raise ValueError(f"status is NO_DATA but {len(self.files)} files were attached")
         return self

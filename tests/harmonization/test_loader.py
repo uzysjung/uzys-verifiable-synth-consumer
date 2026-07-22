@@ -40,25 +40,19 @@ class TestSchemaInvariants:
             CanonicalVariable.model_validate(bad)
         assert "categories" in str(exc_info.value).lower()
 
-    def test_categorical_with_range_rejected(
-        self, canonical_categorical: dict[str, Any]
-    ) -> None:
+    def test_categorical_with_range_rejected(self, canonical_categorical: dict[str, Any]) -> None:
         bad = canonical_categorical.copy()
         bad["range"] = [0, 1]
         with pytest.raises(ValidationError):
             CanonicalVariable.model_validate(bad)
 
-    def test_numeric_with_categories_rejected(
-        self, canonical_numeric: dict[str, Any]
-    ) -> None:
+    def test_numeric_with_categories_rejected(self, canonical_numeric: dict[str, Any]) -> None:
         bad = canonical_numeric.copy()
         bad["categories"] = ["a", "b"]
         with pytest.raises(ValidationError):
             CanonicalVariable.model_validate(bad)
 
-    def test_duplicate_canonical_names_rejected(
-        self, minimal_config_dict: dict[str, Any]
-    ) -> None:
+    def test_duplicate_canonical_names_rejected(self, minimal_config_dict: dict[str, Any]) -> None:
         minimal_config_dict["canonical_variables"] = [
             {"name": "age", "type": "numeric", "range": [0, 120]},
             {"name": "age", "type": "numeric", "range": [0, 120]},
@@ -70,9 +64,7 @@ class TestSchemaInvariants:
     def test_mapping_to_unknown_canonical_rejected(
         self, minimal_config_dict: dict[str, Any]
     ) -> None:
-        minimal_config_dict["source_mappings"]["src_a"]["unknown_var"] = {
-            "source_var": "X"
-        }
+        minimal_config_dict["source_mappings"]["src_a"]["unknown_var"] = {"source_var": "X"}
         with pytest.raises(ValidationError) as exc_info:
             HarmonizationConfig.model_validate(minimal_config_dict)
         assert "unknown" in str(exc_info.value).lower()
@@ -132,9 +124,7 @@ class TestRealConfigRegression:
             "weight",
         }
 
-    def test_real_config_has_seventeen_region_categories(
-        self, real_config_path: Path
-    ) -> None:
+    def test_real_config_has_seventeen_region_categories(self, real_config_path: Path) -> None:
         """Korean administrative law specifies 17 시도 (16 + 세종)."""
         config = load_harmonization(real_config_path)
         region = next(v for v in config.canonical_variables if v.name == "region")

@@ -47,7 +47,9 @@ class TestSchemaInvariants:
         with pytest.raises(ValidationError):
             IngestionProcedure.model_validate(minimal_procedure_dict)
 
-    def test_no_data_status_with_files_rejected(self, minimal_procedure_dict: dict[str, Any]) -> None:
+    def test_no_data_status_with_files_rejected(
+        self, minimal_procedure_dict: dict[str, Any]
+    ) -> None:
         """The cross-field validator must catch the inconsistent combination."""
         proc = IngestionProcedure.model_validate(minimal_procedure_dict)
         from uzys_synth_consumer.ingestion.schema import FileIntegrity
@@ -195,8 +197,10 @@ class TestBuildReport:
 class TestDefaultChecksumLoading:
     def test_default_path_uses_source_id(self) -> None:
         assert default_checksum_path("nia_digital_divide").name == "nia_digital_divide.sha256"
-        assert default_checksum_path("nia_digital_divide").parent.as_posix().endswith(
-            "scripts/checksum"
+        assert (
+            default_checksum_path("nia_digital_divide")
+            .parent.as_posix()
+            .endswith("scripts/checksum")
         )
 
     def test_missing_file_returns_empty(self, empty_repo_root: Path) -> None:

@@ -70,9 +70,9 @@ def load_procedures(path: Path | None = None) -> dict[str, IngestionProcedure]:
     resolved = _resolve_path(path, _DEFAULT_PLAN_PATH)
 
     if not resolved.exists():
-        raise ProcedureError(
-            f"Ingestion plan not found: {resolved}"
-        ) from FileNotFoundError(resolved)
+        raise ProcedureError(f"Ingestion plan not found: {resolved}") from FileNotFoundError(
+            resolved
+        )
 
     try:
         raw_text = resolved.read_text(encoding="utf-8")

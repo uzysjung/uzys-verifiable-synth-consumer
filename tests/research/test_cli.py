@@ -35,9 +35,7 @@ class TestResearchSourcesCommand:
         assert result.exit_code == 0, result.stderr
         assert "Korean Official Microdata Sources" in result.stdout
 
-    def test_json_flag_emits_valid_json(
-        self, runner: CliRunner, real_catalog_path: Path
-    ) -> None:
+    def test_json_flag_emits_valid_json(self, runner: CliRunner, real_catalog_path: Path) -> None:
         """``--json`` must emit parseable JSON with the expected shape."""
         result = runner.invoke(
             app, ["research-sources", "--catalog", str(real_catalog_path), "--json"]
@@ -63,12 +61,8 @@ class TestResearchSourcesCommand:
         assert result.exit_code == 0, result.stderr
         assert result.stdout == ""
 
-    def test_nonexistent_catalog_exits_nonzero(
-        self, runner: CliRunner, tmp_path: Path
-    ) -> None:
+    def test_nonexistent_catalog_exits_nonzero(self, runner: CliRunner, tmp_path: Path) -> None:
         """A missing catalog file must surface as exit 1, not a Python traceback."""
-        result = runner.invoke(
-            app, ["research-sources", "--catalog", str(tmp_path / "nope.yaml")]
-        )
+        result = runner.invoke(app, ["research-sources", "--catalog", str(tmp_path / "nope.yaml")])
         assert result.exit_code == 1
         assert "not found" in result.stderr.lower()
