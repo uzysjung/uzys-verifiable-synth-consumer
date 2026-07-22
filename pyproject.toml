@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Verifiable synthetic Korean consumer agent framework for scalable behavior simulation and market research"
 readme = "README.md"
 license = { text = "GPL-2.0-only" }
-requires-python = ">=3.11"
+requires-python = ">=3.12"  # biogeme 3.3.3 requires >=3.12
 authors = [{ name = "uzys" }]
 keywords = ["synthetic-data", "korean", "consumer-research", "survey-statistics", "llm-agents"]
 classifiers = [
@@ -59,7 +59,7 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.6.0",                 # Linting + formatting
     "mypy>=1.10",                  # Type checking
-    "poe the poet>=0.48.0",        # Task runner (Poe the Poet)
+    "poethepoet>=0.48.0",          # Task runner (Poe the Poet; dist name has no space)
     "ipython>=8.27",               # REPL for exploration
 ]
 rbridge = [
@@ -114,7 +114,7 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 extend-exclude = ["data", "reports", ".omo"]
 
 [tool.ruff.lint]
