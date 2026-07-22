@@ -1,0 +1,70 @@
+#data/ - never commit raw or derived microdata
+data/raw/
+data/interim/
+data/processed/
+*.parquet
+*.duckdb
+*.db
+*.sqlite
+
+# Node (harness tooling, not project code)
+node_modules/
+.opencode/node_modules/
+
+# OpenCode transient session state (research journal in .omo/ulw-research/ IS tracked)
+.omo/run-continuation/
+.omo/state/
+.omo/cache/
+
+# Allow metadata and checksums
+!data/**/README.md
+!data/**/*.sha256
+!data/**/*.yaml
+
+# Reports (large, generated)
+reports/**/*.html
+reports/**/*.pdf
+reports/**/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# Tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Environments
+.env
+.env.local
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# R (if rpy2 / R bridge used)
+.Rhistory
+.RData
+.Rproj.user/
+
+# Lock files (keep uv.lock, ignore others)
+poetry.lock
+Pipfile.lock

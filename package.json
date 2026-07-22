@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "agent-browser": "^0.31.0",
+    "netlify-cli": "^26.1.0"
+  }
+}

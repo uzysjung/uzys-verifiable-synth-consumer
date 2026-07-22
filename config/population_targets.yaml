@@ -1,0 +1,122 @@
+# Population targets for synthetic-population calibration.
+# These marginals are the calibration constraints for raking/IPF.
+# Values are STARTING POINTS — replace with 행안부 추계인구/가구
+# for the actual target year before running build-population.
+#
+# Per A6 methodology: raking reproduces these by construction (calibration,
+# NOT validation). Holdout validation uses a separate holdout set.
+
+target_year: 2024  # replace with actual benchmark year
+benchmark_sources:
+  - "행정안전부 추계인구 (시도/성별/연령대별)"
+  - "행정안정부 추계가구"
+  - "KOSIS 인구주택총조사 (전수, 2024)"
+
+# ============================================================
+# Age x Sex marginals (calibration constraints)
+# ============================================================
+age_sex_distribution:
+  # 비율 (합 = 1.0); 행안부 추계인구 2024 기준 추정치
+  # 실제 실행 시점의 최신 추계인구로 교체 필요
+  male:
+    age_19_29: 0.066
+    age_30_39: 0.069
+    age_40_49: 0.084
+    age_50_59: 0.087
+    age_60_69: 0.072
+    age_70_plus: 0.058
+  female:
+    age_19_29: 0.063
+    age_30_39: 0.067
+    age_40_49: 0.083
+    age_50_59: 0.089
+    age_60_69: 0.080
+    age_70_plus: 0.082
+
+# ============================================================
+# Regional marginals (17 시도)
+# ============================================================
+regional_distribution:
+  # 비율 (합 = 1.0); 2024 인구주택총조사 전수 기준
+  서울: 0.184
+  부산: 0.067
+  대구: 0.041
+  인천: 0.058
+  광주: 0.029
+  대전: 0.026
+  울산: 0.022
+  세종: 0.012
+  경기: 0.265
+  강원: 0.032
+  충북: 0.033
+  충남: 0.042
+  전북: 0.036
+  전남: 0.038
+  경북: 0.050
+  경남: 0.066
+  제주: 0.012
+
+# ============================================================
+# Household composition marginals
+# ============================================================
+household_composition:
+  # 가구형태 비율 (합 = 1.0)
+  single_person: 0.350  # 1인가구 (2024 추세)
+  couple_only: 0.221
+  couple_with_children: 0.247
+  single_parent: 0.063
+  multigenerational: 0.085
+  other: 0.034
+
+# ============================================================
+# Income distribution quintiles (가계금융복지조사 기준)
+# ============================================================
+income_quintiles:
+  # 소득 5분위 분배율 (합 = 1.0)
+  # 2023년 가계금융복지조사 기준 (2024 발표)
+  Q1_lowest: 0.071
+  Q2: 0.128
+  Q3_middle: 0.172
+  Q4: 0.234
+  Q5_highest: 0.395
+
+# ============================================================
+# Internet use behavior (NIA 디지털정보격차 기준, 일반국민)
+# ============================================================
+internet_use:
+  daily_or_more: 0.985  # 일반국민 98.5% (인스턴트 메신저 사용률)
+  weekly_or_more: 0.961  # 동영상 서비스 앱/사이트 (OTT) 사용률
+  online_shopping: 0.737
+  simple_payment: 0.561  # 간편결제 서비스 사용률
+
+# ============================================================
+# Device ownership marginals (KISDI 한국미디어패널 기준)
+# ============================================================
+device_ownership:
+  smartphone: 0.985  # 만 6세 이상
+  pc: 0.724
+  tablet: 0.341
+
+# ============================================================
+# Sampling-design variables (for n_eff computation)
+# ============================================================
+design_variables:
+  target_population_n: 43000000  # 만 19세 이상 한국 인터넷 이용자 추정
+  synthetic_population_n: 50000  # synthetic-population output size
+  expected_deff_kish: 1.5  # 예상 design effect (raking 후)
+  expected_n_eff: 33333  # = 50000 / 1.5
+
+# ============================================================
+# Stratification variables for raking/IPF
+# (A6 Method 2 — IPF; A8 — simPop calibSample)
+# ============================================================
+strata_variables:
+  primary: ["region", "age_band", "sex"]
+  secondary: ["income_quintile", "household_composition"]
+  tertiary: ["device_ownership", "internet_use_frequency"]
+
+notes:
+  - "All values are estimates — replace with actual KOSIS/행안부 추계인구 for target year"
+  - "Marginals are CALIBRATION targets (reproduced by construction)"
+  - "Holdout validation uses separate 20% holdout — not these marginals"
+  - "The thresholds in validation_thresholds.yaml define what 'fits' means"
