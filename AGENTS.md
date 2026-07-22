@@ -6,45 +6,142 @@
 
 ## Project Context
 
-> ⚙️ **SCAFFOLD — not filled in yet.** The sections below are a fill-in template for THIS project, not verified facts.
-> To fill: open this file and paste each `<!-- FILL: … -->` comment's instruction into your coding agent (e.g. Claude Code) — it will inspect the real repo and write the section. You can also fill them by hand; the comments are the instructions.
-> The universal harness rules (Rule 1–12) live in the separate rules layer. This file is **project-specific context only**.
+This file is project-specific context. The universal harness rules (Rule 1–12)
+live in the second half of this file. Read both before working in this repo.
 
 ## Identity & Purpose
 
-<!-- FILL:identity — Replace the H1 title above with this project's real name, then state in 1-2 plain sentences what it does, who uses it, and why it exists. Sources: README.md, the package.json / pyproject.toml "description", docs/. Do NOT describe the harness itself. Delete this comment when done. -->
+**uzys-verifiable-synth-consumer** is a Python framework that produces
+synthetic Korean consumer populations whose statistical fidelity is verifiable,
+not asserted. It targets consumer-research and policy analysts who need to
+simulate behaviour at scale (market sizing, WTP estimation, channel choice)
+when real microdata is gated behind portal auth or 10-business-day reviews.
 
-_(not filled yet — what this project is, who it is for, and why it exists)_
+The project exists to enforce a hard separation: a statistical engine
+(synthpop, simPop, biogeme MXL) owns every weight and parameter; an LLM
+(pydantic-ai) only emits qualitative explanation that is checked against
+the statistics. This invariant is the response to the failure mode documented
+in 15 of 18 recent LLM-persona synthetic-responder papers.
 
 ## Stack & Commands
 
-<!-- FILL:stack — Replace the list below with this project's REAL stack. Inspect package.json / pyproject.toml / go.mod / Cargo.toml / Gemfile + lockfiles and any Makefile/justfile/package scripts. List the language(s)+versions, framework(s), package manager, and the exact install/build/test/run commands. Verify each command exists before writing it — never guess. Delete lines that do not apply, then delete this comment. -->
+- **Language**: Python ≥ 3.12 (biogeme 3.3.3 constraint). Optional R bridge for synthpop/simPop.
+- **Package manager**: [`uv`](https://docs.astral.sh/uv/). `uv.lock` committed.
+- **Build backend**: hatchling
+- **CLI framework**: Typer 0.27 + Rich 15
+- **Schema**: Pydantic 2.13 (strict mode), ConfigDict(extra="allow") only for genuinely heterogeneous data
+- **Stats**: polars 1.43, scipy/statsmodels/scikit-learn, biogeme 3.3.3 (MXL choice model)
+- **R bridge**: rpy2 3.6 (`[rbridge]` extra; requires R + synthpop + simPop installed locally)
+- **LLM**: pydantic-ai 2.15 (Pattern 1: post-hoc rationalisation, no numerics)
+- **Tests**: pytest 9.1, hypothesis, syrupy, pytest-regressions
 
-_(not filled yet — languages, runtimes, package manager, and the install/build/test/run commands)_
+Verified commands (every command below exists in `pyproject.toml [tool.poe.tasks]`):
+
+```sh
+uv sync --all-extras              # install everything (dev + rbridge + datascience)
+uv run poe lint                   # ruff check
+uv run poe format                 # ruff format
+uv run poe typecheck              # mypy src/ (strict mode)
+uv run poe test                   # pytest
+uv run poe test-cov               # pytest --cov
+uv run uzys research-sources      # inspect data_sources.yaml catalog
+uv run uzys download-data         # show ingestion procedures + verify checksums
+uv run uzys validate-raw-data     # validate variable harmonization coverage
+```
 
 ## Architecture & Layout
 
-<!-- FILL:architecture — Map this repository. List each top-level source directory and what it holds, the entry point(s), the 3-5 files a newcomer reads first, and how data/requests flow between the main layers. View the real tree (e.g. `git ls-files | sed 's#/.*##' | sort -u`) — do not assume a framework's conventional layout. Flag any generated/vendored directories that must never be hand-edited. If this is a single small module, say so in one line. Delete this comment when done. -->
+```
+src/uzys_synth_consumer/
+├── cli.py                    # Typer entry — 8 subcommands, central _fail()
+├── research/     ✅ Phase D 1/8 — config/data_sources.yaml catalog
+├── ingestion/    ✅ Phase D 2/8 — procedures + SHA-256 verify
+├── harmonization/ ✅ Phase D 3/8 — variable mappings coverage
+├── population/   ⏳ Phase D 4/8 — pending real data
+├── evaluation/   ⏳ Phase D 5/8 — pending real data
+├── decision/     ⏳ Phase D 6/8 — pending real data
+├── llm/          ⏳ Phase D 7/8 — pending real data
+└── reporting/    ⏳ Phase D 8/8 — pending real data
 
-_(not filled yet — where things live, the entry points, and how data flows between layers)_
+config/             # YAML configs (single source of truth per layer)
+  ├── data_sources.yaml           # 4 Korean source catalog + governance
+  ├── ingestion_plan.yaml         # per-source manual procedures
+  ├── variable_harmonization.yaml # canonical vars + per-source mappings
+  ├── population_targets.yaml     # target marginals
+  └── validation_thresholds.yaml  # A7-refined thresholds
+
+data/raw/{source}/  # GITIGNORED — raw microdata never in git
+scripts/ingestion/  # bash templates (echo YAML; no duplication)
+scripts/checksum/    # sha256sum format docs (no checksums until data exists)
+inputs/              # service_brief.example.yaml (OTT example)
+docs/                # PRD, DATA_CATALOG, METHODOLOGY, VALIDATION_PROTOCOL, LIMITATIONS
+.omo/ulw-research/   # Phase 1 research artifacts (canonical SYNTHESIS.md + 12 digests)
+tests/{module}/      # mirrors src/ layout; conftest.py per module
+```
+
+**Read first**: `README.md` → `docs/PRD.md` → `docs/METHODOLOGY.md` → `docs/VALIDATION_PROTOCOL.md` → `.omo/ulw-research/20260722-104725/SYNTHESIS.md`
+
+**Data flow**: catalog (research) → procedure+verify (ingestion) → mapping coverage (harmonization) → synthpop/simPop (population) → 10-step validation (evaluation) → MXL+LLM (decision) → HTML/PDF (reporting). Each layer is a separate Pydantic trust boundary; drift fails loud.
+
+**Never hand-edit**: `uv.lock`, `package-lock.json`, `skills-lock.json`, `.claude/.harness-install.json`, `data/raw/*` (gitignored anyway), `.omo/ulw-research/*` (Phase 1 frozen research record).
 
 ## Installed Harness Assets
 
-<!-- FILL:installed-assets — List the harness assets installed in this project (rules / skills / agents / commands) and add one line each on when to reach for it here. Verify against .claude/rules/*.md, .claude/skills/, .claude/agents/, .claude/commands/ (or this CLI's equivalent) and list ONLY assets whose file exists on disk — do not invent any. Do NOT restate the universal Rule 1-12 (they live in the rules layer) — cross-reference them instead. Delete this comment when done. -->
+- **Skill**: `.agents/skills/find-skills/SKILL.md` — use when looking for functionality that might exist as an installable skill
+- **OpenCode commands** (`.opencode/commands/`):
+  - `compaction-handoff.md` — create a checkpoint before context compaction
+  - `asis-tobe-decision.md` — present a decision in ASIS/TOBE format for user confirmation
+  - `recurrence-prevention.md` — when the same defect recurs, escalate countermeasure
+  - `gap-analysis-e2e.md`, `northstar-roadmap.md`, `multi-persona-review.md`, `harness-health-audit.md`, `ultracode-service-audit.md`, `codex-consult.md`, `gemini-consult.md`
+- **MCP servers** (`.mcp.json`): context7 (library docs lookup), railway (Railway infra ops)
+- **Subagents** (defined in `opencode.json`): reviewer, data-analyst, strategist, code-reviewer, security-reviewer
 
-_(not filled yet — the installed rules/skills/agents/commands and when to use each)_
+Universal Rules 1–12 (below) apply to every task; do not restate them in commit messages or PRs.
 
 ## Boundaries — Always / Ask First / Never
 
-<!-- FILL:boundaries — Fill the Always / Ask First / Never lists with this repo's real red lines. Read the CI config, CODEOWNERS, .gitignore, and release/deploy scripts. Never must include secrets, generated files, force-push, and direct commits to the default branch, plus any repo-specific "do not touch" directories. Every entry must be specific and enforceable here. Delete this comment when done. -->
+**Always**:
+- Run `uv run poe lint && uv run poe typecheck && uv run poe test` before commit
+- Use PEP 593 `Annotated[T, typer.Option(...)]` pattern (Typer 0.27 / Click 8.4+ — B008)
+- Use `StrEnum` (not `class X(str, Enum)`) — Python 3.11+ idiom, ruff UP042
+- Use `model_validator(mode="after")` for cross-field consistency (no field-order coupling)
+- Chain exceptions: `raise CatalogError(...) from FileNotFoundError(...)`
+- Add Korean sources cited in YAML comments verbatim (don't paraphrase 통계법 references)
+- Commit on a feature branch (never `main`) — Conventional Commits format
 
-_(not filled yet — what to always do, ask before doing, and never do in this repo)_
+**Ask First**:
+- Adding any dependency to `pyproject.toml` (lock-file impact)
+- Changes to `[tool.mypy]` or `[tool.ruff.lint]` config
+- Editing Phase 1 research artifacts under `.omo/ulw-research/`
+- Switching a Pydantic model from `extra="forbid"` to `extra="allow"` (trust-boundary change)
+- Any new package import in `cli.py` (re-evaluate `_fail` and import ordering)
+
+**Never**:
+- Type suppression (`as any`, `# type: ignore` without justification, `@ts-ignore`)
+- Empty `except:` or `except Exception: pass`
+- Raw microdata in git — `data/raw/`, `data/interim/`, `data/processed/` stay gitignored
+- Direct commit to `main` (use feature branch + atomic commits)
+- Force-push, amend after push, interactive rebase of shared branches
+- Edit protected files (`.env*`, lock files, `.git/` internals, global config dirs)
+- Skip `--strict` mode when validating a config that affects downstream modules
+- Allow the LLM module (Phase D 7/8) to produce numerics — see `docs/METHODOLOGY.md`
 
 ## Verification Gate
 
-<!-- FILL:verify — State the single command (or short sequence) that PROVES a change is safe here — the test/lint/typecheck/build gate you run before committing — plus the coverage/CI threshold and what "done" means. Sources: package scripts, CI workflow files, CONTRIBUTING. An agent must be able to self-verify without guessing. Delete this comment when done. -->
+The single sequence that proves a change is safe:
 
-_(not filled yet — the single command that proves a change is safe, and the done bar)_
+```sh
+uv run poe lint && uv run poe typecheck && uv run poe test
+```
+
+- **Lint**: ruff (E, W, F, I, B, C4, UP, RUF, SIM selected; E501 ignored — formatter handles line length)
+- **Typecheck**: mypy strict (`python_version = "3.12"`, no `disallow_untyped_decorators` because pydantic-ai)
+- **Test**: pytest with `--strict-markers --tb=short -ra`. Markers: `statistical`, `integration`, `slow`
+- **Done bar**: every new code path covered by at least one regression test that would fail if the business logic changed (Rule 9)
+
+**Current baseline** (commit `a11d06a`): 91 tests passing, 16 source files, mypy strict clean.
+
+If a test fails because of an unrelated pre-existing issue, name it in the commit message; do not widen scope by fixing it inline.
 
 ## Project Rules
 
