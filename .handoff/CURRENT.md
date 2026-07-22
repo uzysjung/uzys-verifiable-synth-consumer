@@ -1,9 +1,9 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-22T15:25:00+09:00
+- Updated: 2026-07-22T16:05:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: 83e7a2a (Phase D module 3/8 complete)
+- Commit: 6c2aa55 (Path B documentation complete; Path C blocked on browser auth)
 - Working tree: clean
 - Open PRs: none
 
@@ -26,32 +26,53 @@ Phase C (implementation handoff) produced:
 - `.gitignore` (data/raw, node_modules, etc.)
 - `MEMORY.md` (this file's sibling — durable facts)
 
-## Phase D progress
+## Phase D progress + documentation
 
 Module 1/8 ✅ `research/` — commit 58f417e (26 tests)
 Module 2/8 ✅ `ingestion/` — commit 08acfac (39 tests)
 Module 3/8 ✅ `harmonization/` — commit 83e7a2a (26 tests)
+Path B ✅ docs — commit 6c2aa55 (README + AGENTS.md fills + MODEL_CARD.md)
 - Cumulative: 91 tests, all green
-- All 3 modules are config/catalog/validation — no real-data dependency
-- Architectural patterns stable: PEP 593 Annotated Typer, StrEnum,
-  model_validator(mode='after'), Pydantic v2 ConfigDict, central _fail()
+- Repo now presentable to external contributors
 
-Modules 4-8 ⏳ pending — architectural fork at this point:
-- Module 4 `population/`: requires R + synthpop/simPop via rpy2, AND a
-  real Polars DataFrame input (no real data downloaded yet)
-- Module 5 `evaluation/`: 10-step validation requires actual synthetic
-  population to compute TVD/KS/pMSE/n_eff
-- Module 6 `decision/`: biogeme MXL requires real choice data
-- Module 7 `robustness/`: stability battery requires working modules 4-6
-- Module 8 `reporting/`: HTML/PDF generation requires real results
+Modules 4-8 ⏳ blocked on real-data acquisition.
+
+## Path C — Real data acquisition status
+
+### NIA (auth-free starting point)
+
+**Probed**: data.go.kr URL is reachable; HTTP 200. The dataset title is
+"한국지능정보사회진흥원_디지털정보격차실태조사 통계자료_20251231"
+(NIA Digital Divide Survey, end-of-2025 release).
+
+**Blocked**: scripted download via curl returns HTTP 200 with Content-Length: 0
+even with captured session cookies — data.go.kr enforces a browser-mediated
+download (CSRF/JS check). Direct URL does not work.
+
+**Required user action** (browser, ~2 min):
+1. Open https://www.data.go.kr/data/15038422/fileData.do
+2. Click "다운로드" button on the top file row (XLSX, codebook 포함)
+3. Save as: `data/raw/nia_digital_divide/2025/nia_digital_divide_2025.xlsx`
+4. Run verification:
+
+   ```sh
+   shasum -a 256 data/raw/nia_digital_divide/2025/*.xlsx
+   uv run uzys download-data --source nia_digital_divide --verify-only
+   ```
+
+5. Once verified, append the SHA-256 to `scripts/checksum/nia.sha256`
+   (creating it; format documented in `scripts/checksum/README.md`)
+
+After this completes, modules 4-8 can be implemented against the real shape
+of the NIA data. Modules 4 (`population/`) and 6 (`decision/`) will then
+have a real Polars DataFrame input to design around.
 
 ## Verified
 
-- `uv sync --all-extras` resolves cleanly (uv.lock committed, 5095 lines)
 - `uv run poe lint`     → All checks passed (ruff 0.15.22)
 - `uv run poe typecheck` → Success: no issues in 16 source files (mypy strict)
-- `uv run poe test`     → 91 passed in 0.43s
-- Manual CLI smoke: research-sources + download-data + validate-raw-data all flags work
+- `uv run poe test`     → 91 passed in 0.44s
+- All 3 working CLI commands smoke-tested manually
 
 ## Scaffold fixes applied (commit 85242b1)
 
@@ -95,39 +116,32 @@ Modules 4-8 ⏳ pending — architectural fork at this point:
 
 ## Next action
 
-**Architectural fork — module 4 onwards requires real data**
+**User-mediated** — open in browser:
 
-Modules 1-3 were config/catalog/validation layers (no statistical computation).
-Modules 4-8 are statistical/LLM execution layers that fundamentally require
-a Polars DataFrame of real Korean microdata to be meaningful.
+```
+https://www.data.go.kr/data/15038422/fileData.do
+```
 
-### Three viable paths forward:
+Click "다운로드" on the top row (XLSX) and save to:
 
-**Path A: Mock-mode scaffolding for modules 4-8**
-- Define output schemas (Pydantic models for synthetic population, choice
-  model parameters, validation metrics)
-- Build orchestration + CLI with clear "real data required" gates
-- Tests use synthetic fixtures (deterministic random data with known stats)
-- Pro: ship framework; insertion point ready when data arrives
-- Con: significant speculative code; risk of rework when data shape is known
+```
+data/raw/nia_digital_divide/2025/nia_digital_divide_2025.xlsx
+```
 
-**Path B: Stop Phase D, fill documentation gaps**
-- README.md (currently 1-line default)
-- AGENTS.md FILL sections (project context template)
-- docs/MODEL_CARD.md skeleton
-- Pro: makes repo presentable; helps onboarding; zero speculative code
-- Con: doesn't advance functional capability
+Then run:
 
-**Path C: Stop Phase D, do real-data acquisition**
-- Execute scripts/ingestion/nia.sh first (only source requiring no auth)
-- For MDIS: ONE-ID registration + first download
-- Then modules 4-8 can be implemented against real shape
-- Pro: ends speculation; lets real data drive schema decisions
-- Con: requires user-mediated portal auth; KCA = 10 business day wait
+```sh
+shasum -a 256 data/raw/nia_digital_divide/2025/*.xlsx
+uv run uzys download-data --source nia_digital_divide --verify-only
+```
 
-**Recommendation**: Path B first (30-60 min, makes repo presentable), then
-Path C (user drives portal auth), then return to Phase D modules 4-8 once
-the first real dataset is in data/raw/{source}/.
+Report the SHA-256 back. We will then append it to
+`scripts/checksum/nia.sha256`, commit, and resume Phase D module 4
+(`population/`) with a real data shape to design around.
+
+**Alternative** if NIA's browser-mediated step is undesirable: KISDI
+(https://stat.kisdi.re.kr) offers immediate download after a 10-minute
+email registration. MDIS requires ONE-ID bound to a Korean phone number.
 
 ## References
 
