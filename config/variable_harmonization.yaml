@@ -1,0 +1,146 @@
+# Variable harmonization configuration.
+#
+# Defines (a) the canonical variable set consumed downstream by synthpop/
+# simPop and the choice model, and (b) per-source mappings from raw variable
+# names to the canonical names.
+#
+# Mapping entries marked `notes: "TODO"` indicate placeholders that must be
+# confirmed against the real codebook after the first data download. The
+# `uzys validate-raw-data` command surfaces these as NEEDS_CONFIRMATION and
+# exits non-zero under --strict only when a *required* canonical variable is
+# entirely missing from a source's mapping.
+#
+# Canonical variable names follow snake_case and use SI / ISO-friendly units
+# (KRW for currency, years for age, etc.) so downstream code never has to
+# guess units.
+
+canonical_variables:
+  - name: age
+    type: numeric
+    range: [0, 120]
+    required: true
+
+  - name: gender
+    type: categorical
+    categories: [male, female]
+    required: true
+
+  - name: region
+    type: categorical
+    categories:
+      - seoul
+      - busan
+      - daegu
+      - incheon
+      - gwangju
+      - daejeon
+      - ulsan
+      - sejong
+      - gyeonggi
+      - gangwon
+      - chungbuk
+      - chungnam
+      - jeonbuk
+      - jeonnam
+      - gyeongbuk
+      - gyeongnam
+      - jeju
+    required: true
+
+  - name: household_size
+    type: numeric
+    range: [1, 20]
+    required: true
+
+  - name: income_monthly_krw
+    type: numeric
+    range: [0, null]
+    required: true
+
+  - name: weight
+    type: numeric
+    range: [0, null]
+    required: true
+
+  - name: education
+    type: categorical
+    categories: [elementary, middle, high, university_plus]
+    required: false
+
+  - name: employment
+    type: categorical
+    categories: [employed, unemployed, out_of_labor_force]
+    required: false
+
+source_mappings:
+  mdis:
+    age:
+      source_var: AGE
+      notes: 만세 기준 expected; verify in codebook
+    gender:
+      source_var: SEX
+      value_map: {1: male, 2: female}
+    region:
+      source_var: SIDO
+      notes: 행정안전부 시도 코드 (16+1 세종)
+    household_size:
+      source_var: HH_SIZE
+    income_monthly_krw:
+      source_var: HH_INCOME
+      notes: 월가계소득 (원 단위)
+    weight:
+      source_var: W
+      notes: 설계 가중값 + 사후층화
+
+  kisdi_media_panel:
+    age:
+      source_var: 가구원나이
+    gender:
+      source_var: 성별
+      value_map: {1: male, 2: female}
+    region:
+      source_var: 시도
+    household_size:
+      source_var: 가구원수
+    income_monthly_krw:
+      source_var: 가구소득
+      notes: 월가구소득
+    weight:
+      source_var: 가중치
+      notes: cross-sectional weight (설계 + 무응답 + 사후층화 + trimming)
+
+  kca_consumer_indicators:
+    age:
+      source_var: 연령
+    gender:
+      source_var: 성별
+      value_map: {1: male, 2: female}
+    region:
+      source_var: 지역
+    household_size:
+      source_var: 가구원수
+      notes: TODO verify in KCA schema
+    income_monthly_krw:
+      source_var: 소득
+      notes: TODO verify
+    weight:
+      source_var: 가중치
+      notes: TODO verify
+
+  nia_digital_divide:
+    age:
+      source_var: 연령
+    gender:
+      source_var: 성별
+      value_map: {1: male, 2: female}
+    region:
+      source_var: 시도
+    household_size:
+      source_var: 가구원수
+      notes: TODO verify
+    income_monthly_krw:
+      source_var: 소득
+      notes: TODO verify
+    weight:
+      source_var: 가중치
+      notes: TODO verify

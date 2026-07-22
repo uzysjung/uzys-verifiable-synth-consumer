@@ -17,6 +17,13 @@ from typing import Annotated, Any
 import typer
 from rich.console import Console
 
+from uzys_synth_consumer.harmonization import (
+    HarmonizationError,
+    find_gaps,
+    load_harmonization,
+    needs_confirmation_mappings,
+    render_gap_report,
+)
 from uzys_synth_consumer.ingestion import (
     ProcedureError,
     build_report,
@@ -206,9 +213,97 @@ def _report_to_dict(report: Any) -> dict[str, Any]:
 
 
 @app.command()
-def validate_raw_data() -> None:
-    """Schema + checksum + sample-size validation."""
-    raise NotImplementedError("Phase D module 3/8: harmonization — pending")
+def validate_raw_data(
+    config_path: Annotated[
+        Path | None,
+        typer.Option("--config", help="Path to variable_harmonization.yaml"),
+    ] = None,
+    catalog_path: Annotated[
+        Path | None,
+        typer.Option("--catalog", help="Path to data_sources.yaml for source cross-check"),
+    ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option("--source", "-s", help="Restrict to one source ID"),
+    ] = None,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict",
+            help="Exit non-zero if any source is missing required canonical variables",
+        ),
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
+) -> None:
+    """Validate variable harmonization coverage across configured sources.
+
+    Loads ``config/variable_harmonization.yaml`` and reports which canonical
+    variables each source maps. Does not yet touch raw data — that stage
+    requires the file-format-specific readers added once the first dataset
+    is downloaded.
+    """
+    try:
+        config = load_harmonization(config_path)
+    except HarmonizationError as exc:
+        _fail(str(exc))
+        return
+
+    catalog_source_ids: set[str] | None = None
+    if catalog_path is not None:
+        try:
+            catalog = load_catalog(catalog_path)
+            catalog_source_ids = set(catalog.sources.keys())
+        except CatalogError as exc:
+            _fail(f"Cannot cross-check sources: {exc}")
+            return
+
+    mapped_sources = set(config.source_mappings.keys())
+    if catalog_source_ids is not None:
+        unmapped_sources = sorted(catalog_source_ids - mapped_sources)
+    else:
+        unmapped_sources = []
+
+    gaps = find_gaps(config)
+    if source is not None:
+        gaps = [g for g in gaps if g.source_id == source]
+        unmapped_sources = [s for s in unmapped_sources if s == source]
+    todo_mappings = needs_confirmation_mappings(config)
+
+    if strict and any(g.is_blocking for g in gaps):
+        blocking = [g.source_id for g in gaps if g.is_blocking]
+        _fail(
+            f"Missing required canonical variables in: {', '.join(blocking)}. "
+            f"Resolve in config/variable_harmonization.yaml."
+        )
+        return
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "canonical_count": len(config.canonical_variables),
+            "gaps": [
+                {
+                    "source_id": g.source_id,
+                    "missing_required": g.missing_required,
+                    "missing_optional": g.missing_optional,
+                    "is_blocking": g.is_blocking,
+                }
+                for g in gaps
+            ],
+            "unmapped_sources": unmapped_sources,
+            "todo_mappings": todo_mappings,
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    console = Console()
+    console.print(
+        render_gap_report(
+            gaps=gaps,
+            unmapped_sources=unmapped_sources,
+            todo_mappings=todo_mappings,
+            canonical_count=len(config.canonical_variables),
+        )
+    )
 
 
 @app.command()
