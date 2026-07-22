@@ -25,4 +25,4 @@ PROCEDURE
 
 echo ""
 echo "Move downloaded files into: ${DESTINATION}/{year}/"
-echo "Then record checksums: scripts/checksum/kisdi.sha256"
+echo "Then record checksums: scripts/checksum/kisdi_media_panel.sha256"

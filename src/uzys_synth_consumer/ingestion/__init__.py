@@ -10,6 +10,8 @@ from uzys_synth_consumer.ingestion.display import render_ingestion_report, statu
 from uzys_synth_consumer.ingestion.planner import (
     ProcedureError,
     build_report,
+    default_checksum_path,
+    load_default_checksum_records,
     load_procedures,
     scan_destination,
 )
@@ -22,6 +24,8 @@ from uzys_synth_consumer.ingestion.schema import (
 )
 from uzys_synth_consumer.ingestion.verifier import (
     DEFAULT_CHUNK_BYTES,
+    ChecksumLoadError,
+    load_checksum_records,
     parse_checksum_line,
     sha256_file,
     verify_against,
@@ -29,6 +33,7 @@ from uzys_synth_consumer.ingestion.verifier import (
 
 __all__ = [
     "DEFAULT_CHUNK_BYTES",
+    "ChecksumLoadError",
     "FileIntegrity",
     "IngestionProcedure",
     "IngestionReport",
@@ -36,6 +41,9 @@ __all__ = [
     "IngestionStep",
     "ProcedureError",
     "build_report",
+    "default_checksum_path",
+    "load_checksum_records",
+    "load_default_checksum_records",
     "load_procedures",
     "parse_checksum_line",
     "render_ingestion_report",

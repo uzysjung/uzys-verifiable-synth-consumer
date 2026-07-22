@@ -26,11 +26,22 @@ from uzys_synth_consumer.ingestion.schema import (
     IngestionReport,
     IngestionStatus,
 )
-from uzys_synth_consumer.ingestion.verifier import sha256_file
+from uzys_synth_consumer.ingestion.verifier import (
+    ChecksumLoadError,
+    load_checksum_records,
+    sha256_file,
+)
 
-__all__ = ["ProcedureError", "build_report", "load_procedures", "scan_destination"]
+__all__ = [
+    "ProcedureError",
+    "build_report",
+    "default_checksum_path",
+    "load_procedures",
+    "scan_destination",
+]
 
 _DEFAULT_PLAN_PATH = Path("config") / "ingestion_plan.yaml"
+_DEFAULT_CHECKSUM_DIR = Path("scripts") / "checksum"
 
 # We avoid committing large binary data files; typical MDIS/KISDI exports
 # are 5-50 MB, but anything is allowed as long as it is not zero-byte.
@@ -177,3 +188,31 @@ def build_report(
         status=status,
         files=files,
     )
+
+
+def default_checksum_path(source_id: str) -> Path:
+    """Return the conventional checksum path: ``scripts/checksum/{source}.sha256``."""
+    return _DEFAULT_CHECKSUM_DIR / f"{source_id}.sha256"
+
+
+def load_default_checksum_records(
+    source_id: str, base_dir: Path, repo_root: Path | None = None
+) -> dict[Path, str]:
+    """Load checksums from the conventional path.
+
+    Returns ``{}`` when the file does not exist yet (no data has been
+    verified) so callers can treat this uniformly.
+
+    ``base_dir`` may be relative or absolute. The returned dict keys are
+    resolved against ``repo_root`` (or cwd) so they match the absolute paths
+    produced by ``scan_destination``.
+    """
+    root = repo_root if repo_root is not None else Path.cwd()
+    checksum_file = root / default_checksum_path(source_id)
+    if not checksum_file.exists():
+        return {}
+    absolute_base = base_dir if base_dir.is_absolute() else (root / base_dir)
+    try:
+        return load_checksum_records(checksum_file, base_dir=absolute_base)
+    except ChecksumLoadError:
+        return {}

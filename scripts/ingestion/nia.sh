@@ -21,4 +21,4 @@ PROCEDURE
 
 echo ""
 echo "Move downloaded files into: ${DESTINATION}/{year}/"
-echo "Then record checksums: scripts/checksum/nia.sha256"
+echo "Then record checksums: scripts/checksum/nia_digital_divide.sha256"

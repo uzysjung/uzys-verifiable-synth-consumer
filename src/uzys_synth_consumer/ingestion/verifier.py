@@ -10,7 +10,14 @@ import hashlib
 import hmac
 from pathlib import Path
 
-__all__ = ["DEFAULT_CHUNK_BYTES", "parse_checksum_line", "sha256_file", "verify_against"]
+__all__ = [
+    "DEFAULT_CHUNK_BYTES",
+    "ChecksumLoadError",
+    "load_checksum_records",
+    "parse_checksum_line",
+    "sha256_file",
+    "verify_against",
+]
 
 # 1 MiB — large enough to amortise syscall overhead, small enough that
 # memory pressure stays flat even on a hundred-GB corpus walk.
@@ -80,3 +87,37 @@ def parse_checksum_line(line: str) -> tuple[str, str] | None:
     if not filename:
         return None
     return digest, filename
+
+
+class ChecksumLoadError(Exception):
+    """Raised when a checksum file cannot be parsed."""
+
+
+def load_checksum_records(
+    checksum_file: Path, base_dir: Path
+) -> dict[Path, str]:
+    """Parse a sha256sum-format file into ``{absolute_path -> expected_digest}``.
+
+    The filenames inside the checksum file are interpreted relative to
+    ``base_dir`` (typically ``data/raw/{source}/``). Returns an empty dict
+    for a missing file — callers may treat "no checksum file yet" as
+    NEEDS_VERIFICATION rather than as a hard error.
+    """
+    if not checksum_file.exists():
+        return {}
+
+    records: dict[Path, str] = {}
+    try:
+        text = checksum_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ChecksumLoadError(
+            f"Unable to read checksum file {checksum_file}: {exc}"
+        ) from exc
+
+    for _line_no, raw_line in enumerate(text.splitlines(), start=1):
+        parsed = parse_checksum_line(raw_line)
+        if parsed is None:
+            continue
+        digest, relative = parsed
+        records[base_dir / relative] = digest
+    return records

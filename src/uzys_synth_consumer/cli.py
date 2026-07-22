@@ -27,6 +27,7 @@ from uzys_synth_consumer.harmonization import (
 from uzys_synth_consumer.ingestion import (
     ProcedureError,
     build_report,
+    load_default_checksum_records,
     load_procedures,
     render_ingestion_report,
 )
@@ -148,7 +149,16 @@ def download_data(
         )
         return
 
-    reports = [build_report(sid, procedures[sid]) for sid in selected_ids]
+    reports = [
+        build_report(
+            sid,
+            procedures[sid],
+            checksum_records=load_default_checksum_records(
+                sid, base_dir=procedures[sid].destination_dir
+            ),
+        )
+        for sid in selected_ids
+    ]
 
     if verify_only:
         mismatches = [r for r in reports if r.status.value == "mismatch"]

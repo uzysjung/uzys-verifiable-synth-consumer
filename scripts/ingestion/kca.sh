@@ -26,4 +26,4 @@ PROCEDURE
 
 echo ""
 echo "Move approved files into: ${DESTINATION}/{indicator}/{year}/"
-echo "Then record checksums: scripts/checksum/kca.sha256"
+echo "Then record checksums: scripts/checksum/kca_consumer_indicators.sha256"

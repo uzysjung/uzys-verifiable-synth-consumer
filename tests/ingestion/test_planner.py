@@ -12,6 +12,8 @@ from pydantic import ValidationError
 from uzys_synth_consumer.ingestion.planner import (
     ProcedureError,
     build_report,
+    default_checksum_path,
+    load_default_checksum_records,
     load_procedures,
     scan_destination,
 )
@@ -20,6 +22,7 @@ from uzys_synth_consumer.ingestion.schema import (
     IngestionReport,
     IngestionStatus,
 )
+from uzys_synth_consumer.ingestion.verifier import sha256_file
 
 from .conftest import EXPECTED_PROCEDURE_IDS
 
@@ -187,6 +190,71 @@ class TestBuildReport:
         records = {f: "0" * 64}
         report = build_report("test", proc, checksum_records=records, repo_root=empty_repo_root)
         assert report.status is IngestionStatus.MISMATCH
+
+
+class TestDefaultChecksumLoading:
+    def test_default_path_uses_source_id(self) -> None:
+        assert default_checksum_path("nia_digital_divide").name == "nia_digital_divide.sha256"
+        assert default_checksum_path("nia_digital_divide").parent.as_posix().endswith(
+            "scripts/checksum"
+        )
+
+    def test_missing_file_returns_empty(self, empty_repo_root: Path) -> None:
+        result = load_default_checksum_records(
+            "nope", base_dir=Path("data/raw/nope"), repo_root=empty_repo_root
+        )
+        assert result == {}
+
+    def test_records_carry_absolute_paths_resolved_against_repo_root(
+        self, minimal_procedure_dict: dict[str, Any], empty_repo_root: Path
+    ) -> None:
+        proc = IngestionProcedure.model_validate(minimal_procedure_dict)
+        dest = empty_repo_root / proc.destination_dir
+        dest.mkdir(parents=True)
+        f = dest / "a.csv"
+        f.write_bytes(b"hello")
+
+        checksum_dir = empty_repo_root / "scripts" / "checksum"
+        checksum_dir.mkdir(parents=True)
+        checksum_file = checksum_dir / "test_source.sha256"
+        checksum_file.write_text(
+            sha256_file(f) + "  a.csv\n",
+            encoding="utf-8",
+        )
+
+        records = load_default_checksum_records(
+            "test_source",
+            base_dir=proc.destination_dir,
+            repo_root=empty_repo_root,
+        )
+        assert list(records.keys()) == [f]
+
+    def test_records_consume_directly_into_build_report(
+        self, minimal_procedure_dict: dict[str, Any], empty_repo_root: Path
+    ) -> None:
+        proc = IngestionProcedure.model_validate(minimal_procedure_dict)
+        dest = empty_repo_root / proc.destination_dir
+        dest.mkdir(parents=True)
+        f = dest / "a.csv"
+        f.write_bytes(b"hello")
+
+        checksum_dir = empty_repo_root / "scripts" / "checksum"
+        checksum_dir.mkdir(parents=True)
+        checksum_file = checksum_dir / "test_source.sha256"
+        checksum_file.write_text(
+            sha256_file(f) + "  a.csv\n",
+            encoding="utf-8",
+        )
+
+        records = load_default_checksum_records(
+            "test_source",
+            base_dir=proc.destination_dir,
+            repo_root=empty_repo_root,
+        )
+        report = build_report(
+            "test_source", proc, checksum_records=records, repo_root=empty_repo_root
+        )
+        assert report.status is IngestionStatus.VERIFIED
 
 
 # ---------------------------------------------------------------------

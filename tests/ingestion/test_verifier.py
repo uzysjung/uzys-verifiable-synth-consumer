@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from uzys_synth_consumer.ingestion.verifier import (
+    load_checksum_records,
     parse_checksum_line,
     sha256_file,
     verify_against,
@@ -76,3 +77,36 @@ class TestParseChecksumLine:
         # 64 chars but contains 'z' which is not hex
         bad = "z" * 64 + "  file.bin"
         assert parse_checksum_line(bad) is None
+
+
+class TestLoadChecksumRecords:
+    """``load_checksum_records`` parses a sha256sum file into absolute paths."""
+
+    def test_missing_file_returns_empty_dict(self, tmp_path: Path) -> None:
+        result = load_checksum_records(tmp_path / "nope.sha256", base_dir=tmp_path)
+        assert result == {}
+
+    def test_parses_to_absolute_paths(self, tmp_path: Path) -> None:
+        checksum_file = tmp_path / "records.sha256"
+        checksum_file.write_text(
+            ("a" * 64) + "  2025/data.xlsx\n"
+            "# comment line ignored\n"
+            + ("b" * 64) + "  2025/other.csv\n",
+            encoding="utf-8",
+        )
+        base = tmp_path / "raw"
+        result = load_checksum_records(checksum_file, base_dir=base)
+        assert set(result.keys()) == {
+            base / "2025" / "data.xlsx",
+            base / "2025" / "other.csv",
+        }
+        assert result[base / "2025" / "data.xlsx"] == "a" * 64
+        assert result[base / "2025" / "other.csv"] == "b" * 64
+
+    def test_handles_relative_base_dir(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Callers may pass a relative base_dir; the returned keys follow it verbatim."""
+        checksum_file = tmp_path / "records.sha256"
+        checksum_file.write_text("a" * 64 + "  data.xlsx\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        result = load_checksum_records(checksum_file, base_dir=Path("raw"))
+        assert list(result.keys()) == [Path("raw") / "data.xlsx"]
