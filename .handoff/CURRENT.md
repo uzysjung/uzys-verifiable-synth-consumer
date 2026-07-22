@@ -1,9 +1,9 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-22T16:05:00+09:00
+- Updated: 2026-07-22T17:15:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: 6c2aa55 (Path B documentation complete; Path C blocked on browser auth)
+- Commit: b7ef7b1 (Path C complete — first real dataset verified)
 - Working tree: clean
 - Open PRs: none
 
@@ -37,42 +37,35 @@ Path B ✅ docs — commit 6c2aa55 (README + AGENTS.md fills + MODEL_CARD.md)
 
 Modules 4-8 ⏳ blocked on real-data acquisition.
 
-## Path C — Real data acquisition status
+## Path C — Real data acquisition ✅ complete
 
-### NIA (auth-free starting point)
+**NIA 2025 (디지털정보격차 실태조사)** acquired and verified end-to-end:
 
-**Probed**: data.go.kr URL is reachable; HTTP 200. The dataset title is
-"한국지능정보사회진흥원_디지털정보격차실태조사 통계자료_20251231"
-(NIA Digital Divide Survey, end-of-2025 release).
-
-**Blocked**: scripted download via curl returns HTTP 200 with Content-Length: 0
-even with captured session cookies — data.go.kr enforces a browser-mediated
-download (CSRF/JS check). Direct URL does not work.
-
-**Required user action** (browser, ~2 min):
-1. Open https://www.data.go.kr/data/15038422/fileData.do
-2. Click "다운로드" button on the top file row (XLSX, codebook 포함)
-3. Save as: `data/raw/nia_digital_divide/2025/nia_digital_divide_2025.xlsx`
-4. Run verification:
-
-   ```sh
-   shasum -a 256 data/raw/nia_digital_divide/2025/*.xlsx
-   uv run uzys download-data --source nia_digital_divide --verify-only
-   ```
-
-5. Once verified, append the SHA-256 to `scripts/checksum/nia.sha256`
-   (creating it; format documented in `scripts/checksum/README.md`)
-
-After this completes, modules 4-8 can be implemented against the real shape
-of the NIA data. Modules 4 (`population/`) and 6 (`decision/`) will then
-have a real Polars DataFrame input to design around.
+- 7 stratum XLSX files at `data/raw/nia_digital_divide/2025/` (gitignored)
+- 15.9 MB total: 일반국민 6.4MB, 농어민/장애인/저소득층/고령층 ~2MB each,
+  북한이탈주민/결혼이민자 ~0.6MB each
+- Shape confirmed (일반국민 sheet 1): **7,000 rows × 244 columns** — matches
+  Phase 1 A4 research exactly
+- Columns: 응답ID (response ID), TYP, then Q-coded survey items
+  (Q1_1, Q2K1_1_1, Q3, Q4A_1, ...) — typical Korean survey codebook
+- License: 공공저작물 제2유형 (출처표시, 상업적 이용금지)
+- All 7 SHA-256 checksums recorded in `scripts/checksum/nia_digital_divide.sha256`
+- `uzys download-data --source nia_digital_divide` reports **status: verified**
 
 ## Verified
 
 - `uv run poe lint`     → All checks passed (ruff 0.15.22)
 - `uv run poe typecheck` → Success: no issues in 16 source files (mypy strict)
-- `uv run poe test`     → 91 passed in 0.44s
-- All 3 working CLI commands smoke-tested manually
+- `uv run poe test`     → 98 passed in 0.41s
+- All 3 working CLI commands smoke-tested against real data
+
+## Pending for module 4 (`population/`)
+
+Codebook interpretation needed — the 244 Q-coded columns must be mapped to
+the canonical variables defined in `config/variable_harmonization.yaml`.
+Phase 1 A4 catalogued likely mappings (Q1=성별, Q2=나이, Q3=학력, ...);
+verification against the actual codebook (likely embedded as a separate
+sheet or PDF inside the XLSX) is the next investigation step.
 
 ## Scaffold fixes applied (commit 85242b1)
 
@@ -116,32 +109,24 @@ have a real Polars DataFrame input to design around.
 
 ## Next action
 
-**User-mediated** — open in browser:
+**Phase D module 4 (`population/`)** — now unblocked with real NIA data.
 
-```
-https://www.data.go.kr/data/15038422/fileData.do
-```
+Implementation plan:
+1. Investigate NIA XLSX codebook (likely a separate sheet) to map Q-coded
+   columns to canonical variables. Update `config/variable_harmonization.yaml`
+   to remove TODO markers for nia_digital_divide
+2. Build Polars loader for NIA XLSX → harmonized DataFrame
+3. Define output schema for synthetic population (Pydantic model)
+4. R/ synthpop integration via rpy2 (requires R install; document)
+5. CLI wiring: `uzys build-population` with --source flag
+6. Tests with real NIA fixtures
 
-Click "다운로드" on the top row (XLSX) and save to:
+Estimated: 2-3 hours. Requires R install verification first (synthpop +
+simPop packages). If R is not available, build steps 1-3 + 5-6 with a
+mock synthpop stub; rpy2 integration becomes a follow-up task.
 
-```
-data/raw/nia_digital_divide/2025/nia_digital_divide_2025.xlsx
-```
-
-Then run:
-
-```sh
-shasum -a 256 data/raw/nia_digital_divide/2025/*.xlsx
-uv run uzys download-data --source nia_digital_divide --verify-only
-```
-
-Report the SHA-256 back. We will then append it to
-`scripts/checksum/nia.sha256`, commit, and resume Phase D module 4
-(`population/`) with a real data shape to design around.
-
-**Alternative** if NIA's browser-mediated step is undesirable: KISDI
-(https://stat.kisdi.re.kr) offers immediate download after a 10-minute
-email registration. MDIS requires ONE-ID bound to a Korean phone number.
+**Alternative**: Pause Phase D and let the user review the 14 commits
+produced this session before authorising module 4 implementation.
 
 ## References
 
