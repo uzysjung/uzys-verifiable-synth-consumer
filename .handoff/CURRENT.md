@@ -1,9 +1,9 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-22T14:35:00+09:00
+- Updated: 2026-07-22T15:00:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: 58f417e (Phase D module 1/8 complete)
+- Commit: 08acfac (Phase D module 2/8 complete)
 - Working tree: clean
 - Open PRs: none
 
@@ -31,22 +31,31 @@ Phase C (implementation handoff) produced:
 Module 1/8 ✅ `research/` — commit 58f417e
 - `src/uzys_synth_consumer/research/{schema,loader,display,__init__}.py`
 - `uzys research-sources` command wired with --catalog/-c, --json, --validate-only
-- 26 tests, all green (schema invariants + loader contract + real-catalog regression + CLI smoke)
-- Patterns established for subsequent modules: PEP 593 Annotated Typer pattern,
-  CatalogError with chained cause, central _fail() for clean exit codes
+- 26 tests, all green
 
-Modules 2-8 ⏳ pending — `download_data` / `validate_raw_data` / `build_population` /
+Module 2/8 ✅ `ingestion/` — commit 08acfac
+- `src/uzys_synth_consumer/ingestion/{schema,planner,verifier,display,__init__}.py`
+- `config/ingestion_plan.yaml` (4 sources × 4-5 manual steps each)
+- `scripts/ingestion/{mdis,kisdi,kca,nia}.sh` (executable bash templates)
+- `scripts/checksum/README.md` (sha256sum format + governance)
+- `uzys download-data` command with --source/-s, --plan, --catalog,
+  --verify-only, --json flags
+- 39 tests (cumulative 65), all green
+- New patterns: StrEnum for status; model_validator(mode='after') for
+  cross-field consistency; streaming sha256 (1 MiB chunks); zero-byte
+  file skip in scan_destination
+
+Modules 3-8 ⏳ pending — `validate_raw_data` / `build_population` /
 `validate_population` / `evaluate_service` / `robustness_test` / `generate_report`
 all still raise NotImplementedError.
 
 ## Verified
 
 - `uv sync --all-extras` resolves cleanly (uv.lock committed, 5095 lines)
-- biogeme 3.3.3, pydantic-ai 2.15.0, polars 1.43.0, typer 0.27.0, rpy2 3.6.5, statsmodels 0.14.6
 - `uv run poe lint`     → All checks passed (ruff 0.15.22)
-- `uv run poe typecheck` → Success: no issues in 6 source files (mypy strict)
-- `uv run poe test`     → 26 passed in 0.23s
-- Manual CLI smoke confirmed: Rich table, JSON, validate-only, error exit all behave correctly
+- `uv run poe typecheck` → Success: no issues in 11 source files (mypy strict)
+- `uv run poe test`     → 65 passed in 0.30s (research: 26, ingestion: 39)
+- Manual CLI smoke: research-sources + download-data all flags work
 
 ## Scaffold fixes applied (commit 85242b1)
 
@@ -90,19 +99,20 @@ all still raise NotImplementedError.
 
 ## Next action
 
-**Phase D module 2/8 — `ingestion/`** (per planned order)
+**Phase D module 3/8 — `harmonization/`** (per planned order)
 
-Implement `uzys download-data` command. Scope:
-- Per-source download script scaffold under `scripts/ingestion/{source}.sh`
-- SHA-256 checksum files under `scripts/checksum/{source}.sha256`
-- Pydantic schema for download result (URL, expected_size, checksum_verified)
-- CLI command wires the orchestration (does NOT auto-download — presents plan + manual steps)
-- 5-10 tests
+Implement `uzys validate-raw-data` command. Scope:
+- Pydantic schemas for harmonized variable definitions across MDIS/KISDI/KCA/NIA
+- Variable mapping config under `config/variable_harmonization.yaml`
+- Loader + cross-source alignment validator (sample sizes, weight presence,
+  demographic dimensions)
+- CLI command with --source filter, --strict mode (exit 1 on missing vars),
+  --json output
+- 8-12 tests
 
-**Key constraint (A10 governance)**: actual download requires user
-authentication on each portal (MDIS ONE-ID, KISDI email consent, KCA 10-day
-review, NIA data.go.kr). The command therefore documents and verifies the
-plan rather than executing bulk downloads autonomously.
+**Key challenge**: each source uses different variable names for the same
+concept (age, gender, region, household_size, income). Phase 1 research
+(A5) catalogued these; harmonization maps them to a canonical schema.
 
 ## References
 
