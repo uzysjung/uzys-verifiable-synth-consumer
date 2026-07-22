@@ -1,10 +1,10 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-22T13:35:00+09:00
+- Updated: 2026-07-22T14:10:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: see `git log -1` on this branch (initial scaffold commit)
-- Working tree: clean (after atomic commit)
+- Commit: 85242b1 (verification gate baseline locked)
+- Working tree: clean
 - Open PRs: none
 
 ## Current state
@@ -28,11 +28,18 @@ Phase C (implementation handoff) produced:
 
 ## Verified
 
-- `find . -type f` confirms 25+ project files in correct locations (docs/, config/, src/, inputs/, tests/, scripts/)
-- `pyproject.toml` syntactically valid ( hatchling build, 8 Poe tasks defined )
-- `opencode.json` JSON-valid; librarian/explore/general agents overridden to GLM 5.2
-- `.omo/ulw-research/20260722-104725/` contains 17 files (SYNTHESIS + 12 digests + 4 orchestration)
-- Git tree clean after commit on `feat/initial-scaffold`
+- `uv sync --all-extras` resolves cleanly (uv.lock committed, 5084 lines)
+- biogeme 3.3.3, pydantic-ai 2.15.0, polars 1.43.0, typer 0.27.0, rpy2 3.6.5, statsmodels 0.14.6
+- `uv run poe lint`     → All checks passed (ruff 0.15.22)
+- `uv run poe typecheck` → Success: no issues in 2 source files (mypy)
+- `uv run poe test`     → 0 tests collected, 0 failures (tests/ has only README)
+- Git tree clean at commit 85242b1
+
+## Scaffold fixes applied (commit 85242b1)
+
+- `poe the poet` → `poethepoet` (PEP 508 violation; hatchling build failed)
+- `requires-python >=3.11` → `>=3.12` (biogeme 3.3.3 requires Python >=3.12)
+- `ruff.target-version py311` → `py312` (matches requires-python)
 
 ## What's left
 
@@ -70,13 +77,25 @@ Phase C (implementation handoff) produced:
 
 ## Next action
 
-**Single executable step**:
+**Decision point** — three viable branches:
 
-```bash
-uv sync && uv run poe lint && uv run poe typecheck
-```
+### Option A: Implement `research/` module (planned next per Phase D order)
+- Simplest of 8 modules — YAML metadata refresh from `config/data_sources.yaml`
+- Wires `uzys research-sources` CLI command (currently raises NotImplementedError)
+- Vertical slice: Pydantic schema for data source + CLI command + unit tests
+- ~1-2 hours, low risk, sets patterns for subsequent modules
 
-This generates `uv.lock`, surfaces any dependency conflicts against current pyproject.toml, and baselines the verification gate. After this passes, begin implementing `src/uzys_synth_consumer/research/` module first (simplest — just YAML metadata refresh from `config/data_sources.yaml`).
+### Option B: Fill documentation gaps (lower-risk, parallel-track)
+- `README.md` (currently 1-line default; needs project intro per PRD scope)
+- `AGENTS.md` FILL sections (project context template — currently placeholder)
+- `docs/MODEL_CARD.md` skeleton
+- ~30 min, no code risk, helps new-contributor onboarding
+
+### Option C: Start another module first (user choice)
+- `ingestion/`, `harmonization/`, `population/`, `evaluation/`, `decision/`, `llm/`, `reporting/`
+- All are higher-complexity than `research/`; would deviate from planned Phase D order
+
+**Recommendation**: Option A — `research/` module, because it's the planned next step, lowest risk, and establishes the architectural pattern (Pydantic schemas + Typer command wiring + unit tests) that all subsequent modules will follow.
 
 ## References
 
