@@ -23,21 +23,21 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 |---|---|
 | Phase 1 — Research (12 deep-research axes) | ✅ complete (`/.omo/ulw-research/20260722-104725/`) |
 | Phase C — Scaffold | ✅ complete |
-| Phase D — Implementation | modules 1-4 ✅ (research, ingestion, harmonization, population stub), modules 5-8 ⏳ pending |
+| Phase D — Implementation | modules 1-5 ✅ (research, ingestion, harmonization, population stub, evaluation stub), modules 6-8 ⏳ pending |
 | Phase E — Real data ingestion | ✅ NIA 2025 (7 strata, 15.9 MB, SHA-256 verified) |
 
-Four CLI commands are working today:
+Five CLI commands are working today:
 
 ```
 uzys research-sources            # survey MDIS/KISDI/KCA/NIA catalog
 uzys download-data               # show per-source download procedure + verify checksums
 uzys validate-raw-data           # validate variable harmonization coverage
 uzys build-population --dry-run  # load + harmonize NIA XLSX (synthpop pending R install)
+uzys validate-population         # 10-step validation suite (5 of 10 steps; balance pending R)
 ```
 
-Four more (`build-population` full synthesis, `validate-population`,
-`evaluate-service`, `robustness-test`, `generate-report`) are stubbed pending
-the synthpop/simPop R bridge or downstream modules.
+Three more (`evaluate-service`, `robustness-test`, `generate-report`) are
+stubbed pending the synthpop/simPop R bridge or downstream modules.
 
 ## Install
 
@@ -66,7 +66,7 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **124 tests passing**, 21 source files, mypy strict.
+Current baseline: **162 tests passing**, 27 source files, mypy strict.
 
 ## Architecture
 

@@ -6,7 +6,7 @@
 
 **Project**: `uzys-verifiable-synth-consumer` — Verifiable synthetic Korean consumer agent framework.
 **License**: GPL-2.0-only.
-**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) + Phase D modules 1-4 + Path B (docs) + Path C (NIA data acquired) complete. Phase D modules 5-8 pending.
+**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) + Phase D modules 1-5 + Path B (docs) + Path C (NIA data acquired) complete. Phase D modules 6-8 pending (blocked on R bridge for real synthesis).
 
 ## Core invariant — LLM never produces numerics
 
@@ -26,12 +26,12 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
 | `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
 | `uv run poe typecheck` | – | mypy strict |
-| `uv run poe test` | – | pytest (**124 tests**, all green at HEAD) |
+| `uv run poe test` | – | pytest (**162 tests**, all green at HEAD) |
 | `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
 | `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
 | `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
 | `uzys build-population` | ✅ (stub) | load+harmonize NIA XLSX; synthpop R bridge raises clear error |
-| `uzys validate-population` | ⏳ | 10-step validation suite (pending module 5) |
+| `uzys validate-population` | ✅ (stub) | 10-step validation: Steps 0,4,5,6,7 work; Steps 2,3,8,9 need R bridge |
 | `uzys evaluate-service` | ⏳ | biogeme MXL + LLM (pending module 6) |
 | `uzys robustness-test` | ⏳ | 5×2×3 stability battery (pending module 7) |
 | `uzys generate-report` | ⏳ | HTML/PDF (pending module 8) |
