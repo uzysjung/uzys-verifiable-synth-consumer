@@ -349,6 +349,10 @@ def build_population(
             help="NIA stratum slug (general_public | farmers_fishers | disabled | ...)",
         ),
     ] = "general_public",
+    seed: Annotated[
+        int,
+        typer.Option("--seed", help="Reproducibility seed forwarded to synthpop"),
+    ] = 42,
     data_root: Annotated[
         Path,
         typer.Option(
@@ -359,6 +363,14 @@ def build_population(
     config_path: Annotated[
         Path | None,
         typer.Option("--config", help="Path to variable_harmonization.yaml"),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Write synthetic frame to Parquet (.parquet) or CSV (.csv)",
+        ),
     ] = None,
     dry_run: Annotated[
         bool,
@@ -421,20 +433,24 @@ def build_population(
         return
 
     try:
-        synthetic_df = synthesize_population(canonical_df, method=method)
+        synthetic_df = synthesize_population(
+            canonical_df, method=method, seed=seed
+        )
     except SynthesizerNotAvailableError as exc:
         _fail(str(exc))
         return
-    except NotImplementedError as exc:
-        _fail(str(exc))
-        return
+
+    if output is not None:
+        _write_frame(synthetic_df, output)
 
     if as_json:
         synth_payload: dict[str, Any] = {
             "source_id": source,
             "method": method,
+            "seed": seed,
             "n_input": canonical_df.height,
             "n_synthetic": synthetic_df.height,
+            "output_path": str(output) if output is not None else None,
         }
         typer.echo(json.dumps(synth_payload, ensure_ascii=False, indent=2))
         return
@@ -447,6 +463,20 @@ def build_population(
             source_year=year,
         )
     )
+    if output is not None:
+        console.print(f"\n[green]Wrote[/green] {output}")
+
+
+def _write_frame(df: pl.DataFrame, path: Path) -> None:
+
+    suffix = path.suffix.lower()
+    if suffix == ".parquet":
+        df.write_parquet(path)
+    elif suffix == ".csv":
+        df.write_csv(path)
+    else:
+        _fail(f"Unsupported output format: {suffix}. Use .parquet or .csv")
+        raise typer.Exit(code=1)
 
 
 def _resolve_nia_path(data_root: Path, source: str, year: int, stratum: str) -> Path | None:
