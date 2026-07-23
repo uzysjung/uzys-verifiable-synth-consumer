@@ -6,7 +6,7 @@
 
 **Project**: `uzys-verifiable-synth-consumer` — Verifiable synthetic Korean consumer agent framework.
 **License**: GPL-2.0-only.
-**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) + Phase D modules 1-5 + Path B (docs) + Path C (NIA data acquired) complete. Phase D modules 6-8 pending (blocked on R bridge for real synthesis).
+**Stage**: Pre-Alpha. Phase 1 (research) + Phase C (scaffold) + Phase D modules 1-5 + Path B (docs) + Path C (NIA data) + R bridge (synthpop) complete. Phase D modules 6-8 pending.
 
 ## Core invariant — LLM never produces numerics
 
@@ -26,12 +26,12 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
 | `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
 | `uv run poe typecheck` | – | mypy strict |
-| `uv run poe test` | – | pytest (**162 tests**, all green at HEAD) |
+| `uv run poe test` | – | pytest (**166 tests**, all green at HEAD) |
 | `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
 | `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
 | `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
-| `uzys build-population` | ✅ (stub) | load+harmonize NIA XLSX; synthpop R bridge raises clear error |
-| `uzys validate-population` | ✅ (stub) | 10-step validation: Steps 0,4,5,6,7 work; Steps 2,3,8,9 need R bridge |
+| `uzys build-population` | ✅ **real** | load + harmonize + synthpop::syn (R bridge wired) |
+| `uzys validate-population` | ✅ | 10-step suite: 5 implemented, 5 R-bridge stubs |
 | `uzys evaluate-service` | ⏳ | biogeme MXL + LLM (pending module 6) |
 | `uzys robustness-test` | ⏳ | 5×2×3 stability battery (pending module 7) |
 | `uzys generate-report` | ⏳ | HTML/PDF (pending module 8) |
@@ -43,6 +43,24 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 3. **LLM framework**: `pydantic-ai` (model-agnostic, native pydantic types, reflection-on-validation-failure retry). Pattern 1 (post-hoc rationalization).
 4. **Validation**: 10-step recipe — 4-set split (C/Tr/V/H), propensity S_pMSE ≤ 1.5, Kish deff + n_eff mandatory, 5-seed × 2-model × 3-prompt stability.
 5. **Governance**: raw Korean public-agency microdata NEVER in git (통계법 Art 39). Synthetic data is PIPA-scope by default (PIPC Dec 2024). 10-rule protocol in `docs/DATA_CATALOG.md`.
+
+## R bridge (synthpop) install path
+
+For reproduction on a fresh macOS checkout:
+
+```sh
+brew install r && brew install llvm
+# ~/.R/Makevars:
+#   CC = /opt/homebrew/opt/llvm/bin/clang
+#   CFLAGS = -O2 -isysroot /Library/Developer/CommandLineTools/SDKs/MacOSX13.3.sdk
+R -e 'install.packages("synthpop", repos="https://cloud.r-project.org")'
+uv pip install --force-reinstall --no-binary rpy2 rpy2
+export R_HOME=/opt/homebrew/Cellar/r/4.6.1/lib/R
+```
+
+simPop failed to install (lme4 / xgboost compile chain) but synthpop alone
+handles the canonical synthesis. Module 4 `synthesize_population()` uses
+synthpop::syn(method="cart") by default.
 
 ## Verification gate
 
