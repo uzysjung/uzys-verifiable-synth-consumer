@@ -23,11 +23,11 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 |---|---|
 | Phase 1 — Research (12 deep-research axes) | ✅ complete (`/.omo/ulw-research/20260722-104725/`) |
 | Phase C — Scaffold | ✅ complete |
-| Phase D — Implementation | modules 1-7 ✅, module 8 ⏳ pending |
+| Phase D — Implementation | **8/8 modules ✅ complete** |
 | Phase E — Real data ingestion | ✅ NIA 2025 (7 strata, 15.9 MB, SHA-256 verified) |
 | Phase F — R bridge | ✅ synthpop 1.x wired; S_pMSE=1.0000 on real NIA validation |
 
-Seven CLI commands are working today:
+All eight CLI commands are working today:
 
 ```
 uzys research-sources            # survey MDIS/KISDI/KCA/NIA catalog
@@ -37,9 +37,8 @@ uzys build-population            # load + harmonize + synthpop::syn() — REAL s
 uzys validate-population         # 10-step validation suite (5 of 10 steps; balance pending R)
 uzys evaluate-service            # choice simulator + binary logit + WTP per segment
 uzys robustness-test             # qualitative layer + 5-layer numeric-leak defense
+uzys generate-report             # standalone HTML report with provenance + EXPLORATORY warning
 ```
-
-One more (`generate-report`) is stubbed pending the final module.
 
 ## Install
 
@@ -68,7 +67,7 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **237 tests passing**, 40 source files, mypy strict.
+Current baseline: **251 tests passing**, 45 source files, mypy strict.
 
 ## Architecture
 
