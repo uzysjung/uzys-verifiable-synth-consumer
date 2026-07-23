@@ -15,11 +15,18 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 from rich.console import Console
 
+if TYPE_CHECKING:
+    import polars as pl
+
+from uzys_synth_consumer.evaluation import (
+    render_validation_report,
+    run_validation,
+)
 from uzys_synth_consumer.harmonization import (
     HarmonizationError,
     find_gaps,
@@ -459,9 +466,104 @@ def _resolve_nia_path(data_root: Path, source: str, year: int, stratum: str) -> 
 
 
 @app.command()
-def validate_population() -> None:
-    """10-step validation suite (TVD, KS, pMSE, n_eff, stability)."""
-    raise NotImplementedError("Phase D module 5/8: evaluation — pending")
+def validate_population(
+    real_frame: Annotated[
+        Path | None,
+        typer.Option(
+            "--real-frame",
+            help="Path to real-data CSV/Parquet (defaults to NIA loader output)",
+        ),
+    ] = None,
+    synthetic_frame: Annotated[
+        Path | None,
+        typer.Option(
+            "--synthetic-frame",
+            help="Path to synthetic CSV/Parquet (defaults to real-frame for sanity)",
+        ),
+    ] = None,
+    source: Annotated[
+        str,
+        typer.Option("--source", "-s", help="Source ID for NIA loader default"),
+    ] = "nia_digital_divide",
+    stratum: Annotated[
+        str, typer.Option("--stratum", help="NIA stratum slug")
+    ] = "general_public",
+    year: Annotated[
+        int, typer.Option("--year", help="Data year")
+    ] = 2025,
+    config_path: Annotated[
+        Path | None,
+        typer.Option("--config", help="Path to variable_harmonization.yaml"),
+    ] = None,
+    pmse_perms: Annotated[
+        int,
+        typer.Option(
+            "--pmse-perms",
+            help="Number of permutations for S_pMSE null distribution",
+        ),
+    ] = 100,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
+) -> None:
+    """Run the 10-step validation suite on a real-vs-synthetic frame pair.
+
+    Defaults to self-validation (real-frame vs itself) when --synthetic-frame
+    is omitted — useful for sanity-checking the metric implementation. For
+    real validation, the caller must supply a synthetic frame produced by
+    `uzys build-population` once the R bridge is available.
+    """
+
+    if real_frame is not None:
+        real_df = _read_frame(real_frame)
+    else:
+        try:
+            harmonization = load_harmonization(config_path)
+        except HarmonizationError as exc:
+            _fail(str(exc))
+            return
+
+        source_path = _resolve_nia_path(Path("data/raw"), source, year, stratum)
+        if source_path is None:
+            _fail(
+                f"No {source} file found for {year}/{stratum}. "
+                f"Use --real-frame to pass an explicit CSV/Parquet path."
+            )
+            return
+        try:
+            raw = load_nia_digital_divide(source_path)
+            real_df = apply_harmonization(raw, source, harmonization)
+        except LoadError as exc:
+            _fail(str(exc))
+            return
+
+    if synthetic_frame is None:
+        synthetic_df = real_df.clone()
+        synthetic_label = "(self — sanity check)"
+    else:
+        synthetic_df = _read_frame(synthetic_frame)
+        synthetic_label = str(synthetic_frame)
+
+    report = run_validation(real_df, synthetic_df, pmse_perms=pmse_perms)
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+        return
+
+    console = Console()
+    console.print(render_validation_report(report))
+    console.print(f"\n[dim]Synthetic frame: {synthetic_label}[/dim]")
+
+
+def _read_frame(path: Path) -> pl.DataFrame:
+    """Dispatch CSV/Parquet reader by file extension."""
+    import polars as pl
+
+    suffix = path.suffix.lower()
+    if suffix in (".csv", ".txt"):
+        return pl.read_csv(path)
+    if suffix in (".parquet", ".pq"):
+        return pl.read_parquet(path)
+    _fail(f"Unsupported frame format: {suffix}. Use CSV or Parquet.")
+    raise typer.Exit(code=1)
 
 
 @app.command()

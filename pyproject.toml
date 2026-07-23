@@ -154,7 +154,7 @@ warn_no_return = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["biogeme.*", "rpy2.*", "pydantic_ai.*"]
+module = ["biogeme.*", "rpy2.*", "pydantic_ai.*", "scipy.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
