@@ -1,9 +1,11 @@
 # PRD — Korean Synthetic Consumer Lab
 
+> **참조**: 이 문서는 Phase 1 연구 시점의 원본 비전입니다. 실제 방향성과 의사결정은 `docs/NORTH_STAR.md`를 기준으로 합니다.
+
 **Project**: `uzys-verifiable-synth-consumer`
 **License**: GPL-2.0-only
-**Status**: Pre-Alpha (post-Phase-1 research, pre-implementation)
-**Last updated**: 2026-07-22
+**Status**: Pre-Alpha (Phase 2 프레임워크 완성, Phase 3 데이터 확보 단계)
+**Last updated**: 2026-07-23
 
 ---
 

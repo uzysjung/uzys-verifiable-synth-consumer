@@ -104,7 +104,8 @@ All four must pass before commit.
 
 ## Key references (pointers, not copies)
 
-- `docs/PRD.md` — project requirements, scope, success criteria
+- `docs/NORTH_STAR.md` — **live direction document (매 세션 시작 시 읽기)**
+- `docs/PRD.md` — Phase 1 원본 비전 (보존용)
 - `docs/METHODOLOGY.md` — statistical engine + LLM separation
 - `docs/VALIDATION_PROTOCOL.md` — 10-step validation recipe
 - `docs/DATA_CATALOG.md` — 10 dataset registry + 10-rule governance
