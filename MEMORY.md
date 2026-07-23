@@ -6,7 +6,7 @@
 
 **Project**: `uzys-verifiable-synth-consumer` — Verifiable synthetic Korean consumer agent framework.
 **License**: GPL-2.0-only.
-**Stage**: Pre-Alpha. Phase 1 + Phase C + Phase D modules 1-6 + Path B + Path C + R bridge complete. Phase D modules 7-8 pending.
+**Stage**: Pre-Alpha. Phase 1 + Phase C + Phase D modules 1-7 + Path B + Path C + R bridge complete. Phase D module 8 (reporting) pending.
 
 ## Core invariant — LLM never produces numerics
 
@@ -26,14 +26,14 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
 | `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
 | `uv run poe typecheck` | – | mypy strict |
-| `uv run poe test` | – | pytest (**192 tests**, all green at HEAD) |
+| `uv run poe test` | – | pytest (**237 tests**, all green at HEAD) |
 | `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
 | `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
 | `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
 | `uzys build-population` | ✅ **real** | load + harmonize + synthpop::syn (R bridge wired) |
 | `uzys validate-population` | ✅ | 10-step suite: 5 implemented, 5 R-bridge stubs |
 | `uzys evaluate-service` | ✅ **real** | choice simulator + binary logit + WTP (EXPLORATORY tag) |
-| `uzys robustness-test` | ⏳ | 5×2×3 stability battery (pending module 7) |
+| `uzys robustness-test` | ✅ **real** | qualitative layer + 5-layer numeric defense (stub mode) |
 | `uzys generate-report` | ⏳ | HTML/PDF (pending module 8) |
 
 ## Architectural decisions (load-bearing)
