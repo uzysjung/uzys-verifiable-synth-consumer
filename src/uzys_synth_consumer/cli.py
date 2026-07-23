@@ -23,6 +23,12 @@ from rich.console import Console
 if TYPE_CHECKING:
     import polars as pl
 
+from uzys_synth_consumer.decision import (
+    BriefError,
+    load_service_brief,
+    render_decision_report,
+    run_evaluation,
+)
 from uzys_synth_consumer.evaluation import (
     render_validation_report,
     run_validation,
@@ -598,10 +604,75 @@ def _read_frame(path: Path) -> pl.DataFrame:
 
 @app.command()
 def evaluate_service(
-    service_brief: str = typer.Option(..., "--brief", "-b", help="Path to service_brief YAML"),
+    brief: Annotated[
+        Path,
+        typer.Option("--brief", "-b", help="Path to service_brief YAML"),
+    ],
+    population: Annotated[
+        Path | None,
+        typer.Option(
+            "--population",
+            "-p",
+            help="Path to synthetic population Parquet (defaults to last build output)",
+        ),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Write decision report as JSON",
+        ),
+    ] = None,
+    seed: Annotated[
+        int, typer.Option("--seed", help="Simulator seed for reproducibility")
+    ] = 42,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
 ) -> None:
-    """Choice model + qualitative LLM evaluation."""
-    raise NotImplementedError("Phase D module 6/8: decision — pending")
+    """Run the choice-model decision layer on a synthetic population.
+
+    Loads the service brief + synthetic frame, runs the choice simulator +
+    binary logit fit, and reports P(signup), P(paid), WTP per segment.
+    Output is always tagged EXPLORATORY (no RP ground truth per A9).
+    """
+    import polars as pl
+
+    from uzys_synth_consumer.decision.simulator import ChoiceSimulatorConfig
+
+    try:
+        service_brief = load_service_brief(brief)
+    except BriefError as exc:
+        _fail(str(exc))
+        return
+
+    pop_path = population or Path("data/synthetic/nia_2025_synth_cart.parquet")
+    if not pop_path.exists():
+        _fail(
+            f"Synthetic population not found: {pop_path}. "
+            f"Run `uzys build-population --output {pop_path}` first."
+        )
+        return
+
+    try:
+        pop_df = pl.read_parquet(pop_path) if pop_path.suffix == ".parquet" else pl.read_csv(pop_path)
+    except Exception as exc:
+        _fail(f"Cannot read population frame {pop_path}: {exc}")
+        return
+
+    simulator_config = ChoiceSimulatorConfig(seed=seed)
+    report = run_evaluation(pop_df, service_brief, simulator_config=simulator_config)
+
+    if output is not None:
+        output.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+        return
+
+    console = Console()
+    console.print(render_decision_report(report))
+    if output is not None:
+        console.print(f"\n[green]Wrote[/green] {output}")
 
 
 @app.command()
