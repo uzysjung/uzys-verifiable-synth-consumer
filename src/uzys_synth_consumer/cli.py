@@ -47,6 +47,11 @@ from uzys_synth_consumer.ingestion import (
     load_procedures,
     render_ingestion_report,
 )
+from uzys_synth_consumer.llm import (
+    GeneratorModeError,
+    render_qualitative_report,
+    run_qualitative_evaluation,
+)
 from uzys_synth_consumer.population import (
     LoadError,
     SynthesizerNotAvailableError,
@@ -676,9 +681,79 @@ def evaluate_service(
 
 
 @app.command()
-def robustness_test() -> None:
-    """5-seed x 2-model x 3-prompt stability battery."""
-    raise NotImplementedError("Phase D module 7/8: llm robustness — pending")
+def robustness_test(
+    decision_report: Annotated[
+        Path,
+        typer.Option(
+            "--decision-report",
+            "-d",
+            help="Path to decision report JSON from `uzys evaluate-service`",
+        ),
+    ],
+    brief: Annotated[
+        Path,
+        typer.Option("--brief", "-b", help="Path to service_brief YAML"),
+    ],
+    generator_mode: Annotated[
+        str | None,
+        typer.Option(
+            "--mode",
+            "-m",
+            help="Generator mode: stub | openai | anthropic (default: auto)",
+        ),
+    ] = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write qualitative report as JSON"),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable JSON")] = False,
+) -> None:
+    """Run the LLM qualitative layer with 5-layer numeric-leak defense.
+
+    Consumes a decision report (module 6) and generates qualitative
+    responses per segment. Every response passes through the regex schema
+    validator (layer 1-2), constitutional critic (layer 3), CoVe
+    consistency check (layer 4), and population audit (layer 5).
+    """
+    from uzys_synth_consumer.decision.schema import DecisionReport
+
+    if not decision_report.exists():
+        _fail(f"Decision report not found: {decision_report}")
+        return
+
+    try:
+        decision = DecisionReport.model_validate_json(
+            decision_report.read_text(encoding="utf-8")
+        )
+    except Exception as exc:
+        _fail(f"Cannot parse decision report: {exc}")
+        return
+
+    try:
+        service_brief = load_service_brief(brief)
+    except BriefError as exc:
+        _fail(str(exc))
+        return
+
+    try:
+        bundle = run_qualitative_evaluation(
+            decision, service_brief=service_brief, generator_mode=generator_mode
+        )
+    except GeneratorModeError as exc:
+        _fail(str(exc))
+        return
+
+    if output is not None:
+        output.write_text(bundle.report.model_dump_json(indent=2), encoding="utf-8")
+
+    if as_json:
+        typer.echo(bundle.report.model_dump_json(indent=2))
+        return
+
+    console = Console()
+    console.print(render_qualitative_report(bundle))
+    if output is not None:
+        console.print(f"\n[green]Wrote[/green] {output}")
 
 
 @app.command()
