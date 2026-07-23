@@ -69,3 +69,4 @@ env/
 # Lock files (keep uv.lock, ignore others)
 poetry.lock
 Pipfile.lock
+reports/

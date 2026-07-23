@@ -60,6 +60,12 @@ from uzys_synth_consumer.population import (
     render_population_summary,
     synthesize_population,
 )
+from uzys_synth_consumer.reporting import (
+    ReportBuildError,
+    render_html_to_file,
+    render_report_preview,
+)
+from uzys_synth_consumer.reporting import build_report as build_service_report
 from uzys_synth_consumer.research import (
     CatalogError,
     load_catalog,
@@ -757,9 +763,59 @@ def robustness_test(
 
 
 @app.command()
-def generate_report() -> None:
-    """HTML/PDF report generation."""
-    raise NotImplementedError("Phase D module 8/8: reporting — pending")
+def generate_report(
+    service_name: Annotated[
+        str,
+        typer.Option("--name", "-n", help="Service name for the report title"),
+    ] = "Service Evaluation",
+    validation_report: Annotated[
+        Path | None,
+        typer.Option("--validation-report", help="Path to validation report JSON (module 5)"),
+    ] = None,
+    decision_report: Annotated[
+        Path | None,
+        typer.Option("--decision-report", help="Path to decision report JSON (module 6)"),
+    ] = None,
+    qualitative_report: Annotated[
+        Path | None,
+        typer.Option("--qualitative-report", help="Path to qualitative report JSON (module 7)"),
+    ] = None,
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="Output HTML file path"),
+    ] = Path("reports/evaluation_report.html"),
+    as_json: Annotated[bool, typer.Option("--json", help="Output JSON instead of HTML")] = False,
+) -> None:
+    """Assemble all upstream artifacts into a standalone HTML report.
+
+    Consumes the JSON outputs of modules 5 (validation), 6 (decision),
+    and 7 (llm) and renders a self-contained HTML report with provenance
+    tags and the mandatory EXPLORATORY warning banner.
+    """
+    try:
+        report = build_service_report(
+            service_name=service_name,
+            validation_report_path=validation_report,
+            decision_report_path=decision_report,
+            qualitative_report_path=qualitative_report,
+        )
+    except ReportBuildError as exc:
+        _fail(str(exc))
+        return
+
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+        return
+
+    try:
+        render_html_to_file(report, output)
+    except Exception as exc:
+        _fail(f"HTML render failed: {exc}")
+        return
+
+    console = Console()
+    console.print(render_report_preview(report))
+    console.print(f"\n[green]Wrote[/green] {output} ({output.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":
