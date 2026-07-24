@@ -87,10 +87,14 @@ def test_estimator_wtp_returns_inf_when_price_coef_positive(
 
     from uzys_synth_consumer.decision.estimator import EstimationResult
 
+    n_coefs = len(result.coef_names)
+    fake_coefs = np.zeros(n_coefs)
+    fake_coefs[result.coef_names.index("price_per_10k_krw")] = 0.5
+
     fake_result = EstimationResult(
-        coef=np.array([0.0, 0.0, 0.0, 0.5, 0.0, 0.0]),
+        coef=fake_coefs,
         coef_names=result.coef_names,
-        cov=np.eye(6),
+        cov=np.eye(n_coefs),
         brier=0.5,
         log_loss=0.7,
         n_obs=result.n_obs,
@@ -110,3 +114,34 @@ def test_estimator_rejects_length_mismatch(small_population: pl.DataFrame) -> No
     )
     with pytest.raises(ValueError, match="Tasks"):
         fit_binary_logit(small_population, tasks, tasks)  # outcomes wrong type too
+
+
+def test_estimator_includes_behavioral_coef_names(small_population: pl.DataFrame) -> None:
+    """The design matrix must include the 9 behavioral covariate columns."""
+    tasks, outcomes = _simulate_with_variation(small_population)
+    result = fit_binary_logit(small_population, tasks, outcomes)
+
+    for name in (
+        "media_content_use_mobile",
+        "smartphone_use_days_per_month",
+        "internet_recency",
+    ):
+        assert name in result.coef_names
+
+
+def test_estimator_recovers_mobile_media_coef_positive(
+    small_population: pl.DataFrame,
+) -> None:
+    """Simulator's β_media_content_use_mobile=+0.20 → recovered coef positive.
+
+    media_content_use_mobile is the strongest cleanly-recoverable
+    behavioral signal (4-level ordinal, no multicollinearity with
+    device-days variables). Sign recovery verifies that behavioral
+    covariates are wired through both the utility function and the
+    design matrix with consistent encoding.
+    """
+    tasks, outcomes = _simulate_with_variation(small_population)
+    result = fit_binary_logit(small_population, tasks, outcomes)
+
+    idx = result.coef_names.index("media_content_use_mobile")
+    assert result.coef[idx] > 0

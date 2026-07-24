@@ -18,6 +18,9 @@ def small_population() -> pl.DataFrame:
     """300-row synthetic-as-real population matching canonical NIA schema.
 
     Sized for stable logit recovery (smaller N can flip price coef sign).
+    Behavioral columns follow NIA 2025 general_public distributions (see
+    config/variable_harmonization.yaml notes) so the estimator has
+    sufficient variation to recover behavioral coefficients.
     """
     import numpy as np
 
@@ -36,6 +39,34 @@ def small_population() -> pl.DataFrame:
             ),
             "employment": rng.choice(
                 ["employed", "unemployed", "out_of_labor_force"], n
+            ),
+            # Behavioral vars (NIA 2025 general_public distributions)
+            "internet_at_home": rng.choice(
+                ["yes", "yes", "yes", "yes", "no"], n
+            ),
+            "internet_recency": rng.choice(
+                ["within_month", "within_month", "within_month", "over_month", "never"], n
+            ),
+            "pc_use_days_per_month": rng.choice(
+                [0, 0, 5, 10, 20, 30], n
+            ).astype("int64"),
+            "smartphone_use_days_per_month": rng.choice(
+                [0, 10, 20, 30, 30, 30], n
+            ).astype("int64"),
+            "tablet_use_days_per_month": rng.choice(
+                [0, 0, 0, 5, 15, 30], n
+            ).astype("int64"),
+            "media_content_use_pc": rng.choice(
+                ["never", "rarely", "sometimes", "often"], n
+            ),
+            "media_content_use_mobile": rng.choice(
+                ["never", "rarely", "sometimes", "often"], n
+            ),
+            "digital_edu_awareness": rng.choice(
+                ["participated", "aware_no_participation", "heard_vaguely", "never_heard"], n
+            ),
+            "digital_edu_demand_basic": rng.choice(
+                ["yes", "yes", "no", "no", "no"], n
             ),
         }
     )

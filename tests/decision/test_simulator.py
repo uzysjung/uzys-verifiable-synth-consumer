@@ -99,3 +99,42 @@ def test_simulate_adoption_rejects_length_mismatch(small_population: pl.DataFram
 
     with pytest.raises(ValueError, match="Task count"):
         simulate_adoption(small_population, tasks)
+
+
+def test_high_mobile_media_consumer_adopts_more_than_low() -> None:
+    """A population of heavy mobile-media users should have a higher
+    signup rate than one of non-users, all else equal.
+
+    This verifies that behavioral covariates actually enter the utility
+    function and shift adoption probabilities.
+    """
+    import polars as pl
+
+    base = {
+        "age": [40] * 200,
+        "income_monthly_krw": [4_500_000] * 200,
+        "employment": ["employed"] * 200,
+    }
+    heavy = pl.DataFrame(
+        {
+            **base,
+            "media_content_use_mobile": ["often"] * 200,
+            "smartphone_use_days_per_month": [30] * 200,
+        }
+    )
+    light = pl.DataFrame(
+        {
+            **base,
+            "media_content_use_mobile": ["never"] * 200,
+            "smartphone_use_days_per_month": [0] * 200,
+        }
+    )
+    price = PricePoint(name="b", monthly_krw=9900)
+    tasks_h = simulate_choice_tasks(heavy, price=price, feature_count=5)
+    tasks_l = simulate_choice_tasks(light, price=price, feature_count=5)
+    config = ChoiceSimulatorConfig(seed=42)
+    out_h = simulate_adoption(heavy, tasks_h, config)
+    out_l = simulate_adoption(light, tasks_l, config)
+    rate_h = sum(o.signup for o in out_h) / len(out_h)
+    rate_l = sum(o.signup for o in out_l) / len(out_l)
+    assert rate_h > rate_l

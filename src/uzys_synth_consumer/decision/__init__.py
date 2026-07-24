@@ -10,6 +10,7 @@ is acquired. The choice simulator provides deterministic-but-noisy
 ground truth so the estimator can be regression-tested.
 """
 
+from uzys_synth_consumer.decision.behavioral import BEHAVIORAL_VAR_NAMES, encode_behavioral
 from uzys_synth_consumer.decision.cbc import (
     PRICE_LEVELS_KRW,
     Ads,
@@ -50,6 +51,7 @@ from uzys_synth_consumer.decision.simulator import (
 )
 
 __all__ = [
+    "BEHAVIORAL_VAR_NAMES",
     "PRICE_LEVELS_KRW",
     "AdoptionOutcome",
     "Ads",
@@ -75,6 +77,7 @@ __all__ = [
     "ServiceConceptCard",
     "ServiceProfile",
     "VideoQuality",
+    "encode_behavioral",
     "fit_binary_logit",
     "generate_cbc_design",
     "load_service_brief",

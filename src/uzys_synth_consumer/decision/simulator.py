@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from pydantic import BaseModel
 
+from uzys_synth_consumer.decision.behavioral import BEHAVIORAL_VAR_NAMES, encode_behavioral
 from uzys_synth_consumer.decision.schema import (
     AdoptionOutcome,
     ChoiceTask,
@@ -43,6 +44,25 @@ _DEFAULT_UTILITY = {
     "employed_bonus": 0.25,
 }
 
+# Behavioral coefficient defaults (Phase 3, NIA expansion).
+#
+# Calibrated so that a consumer with median digital engagement adds
+# ~0.3-0.5 to the utility -- comparable to the employed_bonus. Signs follow
+# OTT adoption literature: mobile media consumption and smartphone use are
+# the strongest predictors; digital-education *demand* is slightly negative
+# (consumers who need basic training are less likely to adopt OTT).
+_DEFAULT_BEHAVIORAL = {
+    "internet_at_home": 0.30,
+    "internet_recency": 0.15,
+    "pc_use_days_per_month": 0.20,
+    "smartphone_use_days_per_month": 0.25,
+    "tablet_use_days_per_month": 0.10,
+    "media_content_use_pc": 0.12,
+    "media_content_use_mobile": 0.20,
+    "digital_edu_awareness": 0.05,
+    "digital_edu_demand_basic": -0.03,
+}
+
 
 class ChoiceSimulatorConfig(BaseModel):
     """Configuration for the choice simulator.
@@ -51,6 +71,11 @@ class ChoiceSimulatorConfig(BaseModel):
     consumer (age 40, income 4.5M KRW, employed, 5 features, 9,900 KRW)
     yields P(signup) around 0.30 -- consistent with Simon-Kucher 2022
     streaming saturation findings.
+
+    Behavioral coefficients (Phase 3) are applied to the 9 NIA canonical
+    behavioral vars encoded by :func:`encode_behavioral`. When a consumer
+    lacks behavioral columns the encoded values are all 0.0, so the
+    utility reduces to the demographics-only form (backward-compatible).
     """
 
     intercept: float = _DEFAULT_UTILITY["intercept"]
@@ -59,6 +84,17 @@ class ChoiceSimulatorConfig(BaseModel):
     price_per_10k_krw: float = _DEFAULT_UTILITY["price_per_10k_krw"]
     feature_count: float = _DEFAULT_UTILITY["feature_count"]
     employed_bonus: float = _DEFAULT_UTILITY["employed_bonus"]
+
+    internet_at_home: float = _DEFAULT_BEHAVIORAL["internet_at_home"]
+    internet_recency: float = _DEFAULT_BEHAVIORAL["internet_recency"]
+    pc_use_days_per_month: float = _DEFAULT_BEHAVIORAL["pc_use_days_per_month"]
+    smartphone_use_days_per_month: float = _DEFAULT_BEHAVIORAL["smartphone_use_days_per_month"]
+    tablet_use_days_per_month: float = _DEFAULT_BEHAVIORAL["tablet_use_days_per_month"]
+    media_content_use_pc: float = _DEFAULT_BEHAVIORAL["media_content_use_pc"]
+    media_content_use_mobile: float = _DEFAULT_BEHAVIORAL["media_content_use_mobile"]
+    digital_edu_awareness: float = _DEFAULT_BEHAVIORAL["digital_edu_awareness"]
+    digital_edu_demand_basic: float = _DEFAULT_BEHAVIORAL["digital_edu_demand_basic"]
+
     signup_to_paid_rate: float = 0.40
     seed: int = 42
 
@@ -167,6 +203,12 @@ def _utility(
     employment = str(consumer.get("employment", ""))
     is_employed = 1.0 if employment == "employed" else 0.0
 
+    behavioral = encode_behavioral(consumer)
+    behavioral_utility = sum(
+        float(getattr(config, name)) * behavioral[name]
+        for name in BEHAVIORAL_VAR_NAMES
+    )
+
     return (
         config.intercept
         + config.age * age
@@ -174,6 +216,7 @@ def _utility(
         + config.price_per_10k_krw * (task.price_krw / 10_000.0)
         + config.feature_count * task.feature_count
         + config.employed_bonus * is_employed
+        + behavioral_utility
     )
 
 

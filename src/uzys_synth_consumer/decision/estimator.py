@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 
     from uzys_synth_consumer.decision.schema import AdoptionOutcome, ChoiceTask
 
+from uzys_synth_consumer.decision.behavioral import BEHAVIORAL_VAR_NAMES, encode_behavioral
+
 __all__ = ["EstimationResult", "fit_binary_logit"]
 
 
@@ -108,7 +110,8 @@ def fit_binary_logit(
     """Fit logistic regression on the simulator output.
 
     Design matrix columns: age, log_income, price_per_10k_krw,
-    feature_count, employed_indicator. Coefficient names match the
+    feature_count, employed_indicator, plus the 9 behavioral covariates
+    from :func:`encode_behavioral`. Coefficient names match the
     simulator's utility components so recovery can be verified.
     """
     import statsmodels.api as sm
@@ -131,6 +134,7 @@ def fit_binary_logit(
         employment = str(consumer.get("employment", ""))
         is_employed = 1.0 if employment == "employed" else 0.0
 
+        behavioral = encode_behavioral(consumer)
         X_list.append(
             [
                 age,
@@ -138,6 +142,7 @@ def fit_binary_logit(
                 task.price_krw / 10_000.0,
                 float(task.feature_count),
                 is_employed,
+                *[behavioral[name] for name in BEHAVIORAL_VAR_NAMES],
             ]
         )
         y_list.append(1 if outcomes[i].signup else 0)
@@ -155,7 +160,15 @@ def fit_binary_logit(
     model = sm.Logit(y, X_with_const)
     result = model.fit(disp=False)
 
-    coef_names = ["const", "age", "log_income", "price_per_10k_krw", "feature_count", "employed"]
+    coef_names = [
+        "const",
+        "age",
+        "log_income",
+        "price_per_10k_krw",
+        "feature_count",
+        "employed",
+        *BEHAVIORAL_VAR_NAMES,
+    ]
     coef = np.asarray(result.params, dtype=float)
     cov = np.asarray(result.cov_params(), dtype=float)
 
