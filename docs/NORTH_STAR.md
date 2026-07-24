@@ -18,7 +18,7 @@
 
 ---
 
-## 현재 위치 (2026-07-23 기준)
+## 현재 위치 (2026-07-24 기준)
 
 ### 구축된 것: 파이프라인 뼈대 (8/8 모듈)
 
@@ -33,14 +33,14 @@
 | 정성 평가 | `uzys robustness-test` | ✅ (stub) | 5-layer defense. stub 모드만 (API key 없음) |
 | 보고서 | `uzys generate-report` | ✅ | standalone HTML, EXPLORATORY 경고 포함 |
 
-**검증 게이트**: 251 tests, 45 source files, mypy strict, ruff — all green.
+**검증 게이트**: 303 tests, 48 source files, mypy strict, ruff — all green.
 
 ### 구축되지 않은 것: 실제 서베이 능력 (솔직한 선언)
 
 | 필요 | 현재 상태 | 없으면 |
 |---|---|---|
 | **Real stated-preference 데이터** | 시뮬레이터의 임의 파라미터 (β_feature=0.18, β_price=-0.30) | WTP 6,240원은 **순환 논리** — 시뮬레이터가 만든 값을 estimator가 회복한 것뿐 |
-| **행동 변수 (behavioral)** | 8개 인구통계 변수만 harmonization (NIA 244컬럼 중 8개) | 합성 소비자에게 "취향"이 없다 — OTT 시청 시간, 장르 선호, 구독 현황 전부 없음 |
+| **행동 변수 (behavioral)** | 17개 canonical 변수 (8 인구통계 + 9 행동), choice model covariate로 연동 | 합성 소비자에게 디지털 행태 프로파일이 부여됨 — OTT 채택 예측에 행동 신호 포함 |
 | **실제 LLM 연동** | stub 모드 (고정 텍스트) | 정성 응답이 실제 소비자 감성을 반영하지 않음 |
 | **다중 데이터 소스** | NIA만 확보 (MDIS/KISDI/KCA 미확보) | 미디어 소비 행태, 가계 지출, 소비자 태도 데이터 부재 |
 | **MXL (다중 대안)** | binary logit만 | 경쟁 서비스 간 선택 시뮬레이션 불가 (IIA 가정 위반) |
@@ -58,10 +58,10 @@
 ### Phase 3 (현재) — 데이터 확보 + 검증 강화
 뼈대에 **살**을 붙이는 단계. 다음 중 하나 이상 완료해야 Phase 4 진입:
 
-- [ ] **P0: 다면 페르소나 리뷰 발견사항 수정** (F1-F6: 한국어 regex, bivariate TVD, tolerance, defense raise)
-- [ ] **NIA 행동 변수 harmonization 확장** — Q3, Q10, Q11, Q12, Q30/31 등을 canonical variable에 추가
+- [x] **P0: 다면 페르소나 리뷰 발견사항 수정** (F1-F6: 한국어 regex, bivariate TVD, tolerance, defense raise)
+- [x] **NIA 행동 변수 harmonization 확장** — 9개 behavioral canonical 변수 추가 (17개 총계), choice model에 covariate로 연동
 - [ ] **KISDI 미디어패널 데이터 확보** — OTT 구독 현황, 시청 시간, 미디어 기기 보유
-- [ ] **CBC Conjoint 설문 설계** — real stated-preference data 수집을 위한 설문 스펙
+- [x] **CBC Conjoint 설문 설계** — 6속성 D-efficient design (10 tasks, D-eff=1.3552), ConceptCard 3-depth 정성 렌더링
 - [ ] **실제 LLM 연동** — API key 설정, live mode 구현, defense 실증 테스트
 - [ ] **MDIS 소비생활조사 데이터 확보** — 가계 지출 항목별 비율
 
