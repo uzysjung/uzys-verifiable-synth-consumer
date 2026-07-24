@@ -10,6 +10,23 @@ is acquired. The choice simulator provides deterministic-but-noisy
 ground truth so the estimator can be regression-tested.
 """
 
+from uzys_synth_consumer.decision.cbc import (
+    PRICE_LEVELS_KRW,
+    Ads,
+    CBCChoiceTask,
+    CBCDesign,
+    CBCDesignConfig,
+    ConcurrentStreams,
+    ContentLibrary,
+    OfflineDownload,
+    ServiceProfile,
+    VideoQuality,
+    generate_cbc_design,
+)
+from uzys_synth_consumer.decision.concept_card import (
+    ConceptCardDepth,
+    ServiceConceptCard,
+)
 from uzys_synth_consumer.decision.display import render_decision_report
 from uzys_synth_consumer.decision.estimator import EstimationResult, fit_binary_logit
 from uzys_synth_consumer.decision.loader import BriefError, load_service_brief
@@ -33,20 +50,33 @@ from uzys_synth_consumer.decision.simulator import (
 )
 
 __all__ = [
+    "PRICE_LEVELS_KRW",
     "AdoptionOutcome",
+    "Ads",
     "BillingCycle",
     "BriefError",
+    "CBCChoiceTask",
+    "CBCDesign",
+    "CBCDesignConfig",
     "ChoiceSimulatorConfig",
     "ChoiceTask",
+    "ConceptCardDepth",
+    "ConcurrentStreams",
+    "ContentLibrary",
     "DecisionLayerPrediction",
     "DecisionReport",
     "EstimationResult",
     "EvidenceProvenance",
+    "OfflineDownload",
     "PricePoint",
     "SegmentFilter",
     "ServiceBrief",
     "ServiceCategory",
+    "ServiceConceptCard",
+    "ServiceProfile",
+    "VideoQuality",
     "fit_binary_logit",
+    "generate_cbc_design",
     "load_service_brief",
     "render_decision_report",
     "run_evaluation",
