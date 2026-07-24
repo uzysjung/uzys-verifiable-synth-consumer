@@ -1,75 +1,68 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-24T11:30:00+09:00
+- Updated: 2026-07-24T13:00:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: fb1632d (P0 fixes F1-F6, F15, F24 complete)
+- Commit: pending (Phase 3 step 1 complete)
 - Working tree: clean
-- Open PRs: none (32 commits unpushed)
+- Open PRs: none (33 commits unpushed)
 
 ## Current state
 
-Phase D 8/8 framework complete. Phase 3 first milestone (persona review P0
-fixes) complete — 7 findings closed in one atomic commit. All 3 NORTH_STAR
-invariants now have regression coverage.
+Phase D 8/8 framework complete. Phase 3 in progress:
+- ✅ P0 persona fixes (F1-F6, F15, F24) — 7 findings closed (commit fb1632d)
+- ✅ **NIA behavioral variable harmonization (9 new canonical vars)** — Phase 3 step 1 done
 
-265 tests passing (was 251; +14 regression tests added). mypy strict clean
-(45 source files). ruff clean.
+Synthetic consumers now carry digital-behavior signals (internet use,
+PC/smartphone/tablet days, media-content frequency, digital-edu demand)
+in addition to demographics. 17 canonical variables total (was 8).
+
+267 tests passing (was 251 baseline → +16 across two Phase 3 commits).
+mypy strict clean. ruff clean.
 
 ## Verified
 
 - `uv run poe lint` → All checks passed (ruff)
 - `uv run poe typecheck` → Success: no issues in 45 source files (mypy strict)
-- `uv run poe test` → 265 passed (2026-07-24)
-- `git status --short` → clean
-- F2 Korean regex: 14/14 leak cases caught, 12/12 clean cases pass
-  (including 이 분의 이야기, 삼계탕, 세그먼트 homograph traps)
-- F1 regression: joint-shuffled frame (matching marginals, broken joints)
-  now fails bivariate check; old marginal-average check would have passed
-
-## Closed findings (commit fb1632d)
-
-| ID | Invariant | Fix |
-|---|---|---|
-| F4 | #1 LLM no numerics | DefenseFailureError raised on any defense failure |
-| F2 | #1 | Korean number-words regex (오십만원, 백명, 수십명, 십분의 일) |
-| F15 | #1 | Bare decimal (0.5) + statistical notation (n=500, sigma=0.05) |
-| F3+F6 | #1 | tolerance 0.30→0.15 + intent band realignment |
-| F1 | #2 holdout | Joint contingency TVD + within-frame Cramér V delta |
-| F5 | test quality | Stub-response leak test iterates all patterns |
-| F24 | #3 EXPLORATORY | EvidenceLevel StrEnum blocks VALIDATED_* promotion |
+- `uv run poe test` → 267 passed (2026-07-24)
+- Behavioral value_maps validated against real NIA 2025 data:
+  Q3/Q10/Q11/Q12A_3/Q12B_3/Q30/Q31_1 all produce canonical-conformant values
 
 ## What's left
 
-- **11 P1 findings** unfixed (F7-F17 in docs/reviews/persona-review-phase-d.md):
-  nperms inconsistency, _fail NoReturn annotation, R bridge error handling,
-  consumer.get silent defaults, self-comparison test triviality, etc.
-- **6 P2 findings** unfixed (F18-F23)
-- **32 commits unpushed** — no PR created yet
-- **NORTH_STAR Phase 3 next items** (after P1/P2 cleanup):
-  - NIA behavioral variable harmonization (Q3, Q10, Q11, Q12, Q30/31)
-  - KISDI 미디어패널 data acquisition
-  - CBC Conjoint survey design
-  - Live LLM integration (API key)
-  - MDIS 소비생활조사 data
+Phase 3 NORTH_STAR checklist progress (see docs/NORTH_STAR.md):
+- [x] P0: persona review findings closed
+- [x] NIA behavioral variable harmonization expansion
+- [ ] **KISDI 미디어패널 data acquisition** — OTT 구독 현황, 시청 시간
+- [ ] **CBC Conjoint 설문 설계** — real stated-preference data
+- [ ] **실제 LLM 연동** — API key, live mode, defense 실증
+- [ ] **MDIS 소비생활조사 데이터 확보** — 가계 지출 항목별 비율
+
+Other:
+- 11 P1 + 6 P2 persona review findings still open (cosmetic/quality, not
+  invariant violations; safe to defer until after Phase 3 behavioral work)
+- 33 commits unpushed, no PR
 
 ## Next action
 
-Decide between two paths:
-- **(a) Continue P1/P2 cleanup** — close 17 more findings (cosmetic + test
-  quality + error handling). Low risk, fast, but doesn't advance toward
-  real-data capability.
-- **(b) Pivot to NIA behavioral variable harmonization** — give synthetic
-  consumers actual preferences beyond demographics. Direct contribution
-  to NORTH_STAR Phase 4 (real survey capability) entry conditions.
+Two paths:
+- **(a) Use the behavioral variables** — wire internet_recency,
+  media_content_use_mobile, and smartphone_use_days_per_month into the
+  decision/estimator module as choice-model covariates. Currently the
+  simulator uses arbitrary β_feature/β_price; behavioral covariates would
+  let segments differ on more than demographics.
+- **(b) Acquire KISDI 미디어패널 data** — external dependency (email
+  consent, manual portal). Slowest path but unblocks OTT-specific
+  behavioral grounding.
 
-Recommendation: **(b)**. The P1/P2 findings are not invariant violations
-they're quality improvements. Phase 3's goal is "살 붙이기" per NORTH_STAR
-decision framework; behavioral variables move toward Phase 4.
+Recommendation: **(a)**. The new canonical vars exist but downstream
+modules don't use them yet. Without wiring, the harmonization work is
+data-shape-only — no actual consumer-preference differentiation. The
+estimator/simulator changes are local and testable without external deps.
 
 ## References
 
-- `docs/NORTH_STAR.md` — live direction document (read first on resume)
-- `docs/reviews/persona-review-phase-d.md` — 23 findings (P0 closed, P1/P2 open)
-- `docs/METHODOLOGY.md` — statistical engine + LLM separation contract
-- `MEMORY.md` — durable facts (stack, patterns, R bridge install path)
+- `docs/NORTH_STAR.md` — live direction document (Phase 3 checklist)
+- `docs/reviews/persona-review-phase-d.md` — 23 findings (P0 closed)
+- `config/variable_harmonization.yaml` — now 17 canonical vars (9 behavioral)
+- `MEMORY.md` — durable facts
