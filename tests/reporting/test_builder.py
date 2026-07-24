@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from uzys_synth_consumer.reporting.builder import ReportBuildError, build_report
-from uzys_synth_consumer.reporting.schema import EvidenceTag
+from uzys_synth_consumer.reporting.schema import EvidenceLevel, EvidenceTag
 
 
 def test_build_report_assembles_all_three_artifacts(
@@ -68,6 +69,40 @@ def test_build_report_provenance_has_exploratory_level(
     report = build_report(
         service_name="Test",
         decision_report_path=tmp_decision_json,
-        evidence_level="EXPLORATORY_ONLY",
+        evidence_level=EvidenceLevel.EXPLORATORY_ONLY,
     )
-    assert report.provenance.evidence_level == "EXPLORATORY_ONLY"
+    assert report.provenance.evidence_level is EvidenceLevel.EXPLORATORY_ONLY
+
+
+def test_build_report_defaults_to_exploratory_only(tmp_decision_json) -> None:
+    """F24: omitting evidence_level must default to EXPLORATORY_ONLY.
+
+    The default is the project's existence-rationale invariant
+    (NORTH_STAR #3): no simulator output may be promoted past EXPLORATORY
+    without real RP data, which doesn't exist yet. Locking the default
+    catches accidental API drift to a more permissive level.
+    """
+    report = build_report(
+        service_name="Test",
+        decision_report_path=tmp_decision_json,
+    )
+    assert report.provenance.evidence_level is EvidenceLevel.EXPLORATORY_ONLY
+
+
+def test_build_report_rejects_validated_evidence_level(
+    tmp_decision_json,
+) -> None:
+    """F24: VALIDATED_* levels must be structurally unreachable.
+
+    The EvidenceLevel enum deliberately omits VALIDATED_* values so
+    Pydantic rejects them at parse time. This blocks the failure mode
+    where a downstream tool calls build_report(evidence_level="VALIDATED")
+    to bypass the simulator-only nature of current outputs.
+    """
+    with pytest.raises((ValidationError, ValueError)) as exc_info:
+        build_report(
+            service_name="Test",
+            decision_report_path=tmp_decision_json,
+            evidence_level="VALIDATED_FULL",  # type: ignore[arg-type]
+        )
+    assert "VALIDATED_FULL" in str(exc_info.value)

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from uzys_synth_consumer.llm.defense import DefenseFailureError
 from uzys_synth_consumer.llm.report import run_qualitative_evaluation
 
 
@@ -95,3 +98,88 @@ def test_run_qualitative_evaluation_handles_multiple_segments(
     assert len(bundle.report.responses) == 2
     labels = {r.segment_label for r in bundle.report.responses}
     assert labels == {"young", "old"}
+
+
+def test_run_qualitative_evaluation_raises_on_defense_failure(
+    test_decision_report,
+    test_service_brief,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F4: when any defense layer fails, the orchestrator must raise.
+
+    The stub generator never produces a leak (it's a regression fixture).
+    To exercise the raise path, monkeypatch ``run_all_defenses`` to return
+    one failed layer. Without F4 the orchestrator returned a "failed"
+    bundle silently; with F4 it must raise ``DefenseFailureError``.
+    """
+    from uzys_synth_consumer.llm.defense import (
+        DefenseLayerResult,
+        DefenseResult,
+    )
+    from uzys_synth_consumer.llm.defense import (
+        run_all_defenses as original_run_all_defenses,
+    )
+
+    def failing_run_all_defenses(response):
+        real = original_run_all_defenses(response)
+        return DefenseResult(
+            response=response,
+            layers=[
+                *real.layers,
+                DefenseLayerResult(
+                    layer="constitutional_critic",
+                    passed=False,
+                    detail="test-injected leak",
+                ),
+            ],
+        )
+
+    monkeypatch.setattr(
+        "uzys_synth_consumer.llm.report.run_all_defenses",
+        failing_run_all_defenses,
+    )
+
+    with pytest.raises(DefenseFailureError, match="test-injected leak"):
+        run_qualitative_evaluation(
+            test_decision_report,
+            service_brief=test_service_brief,
+            generator_mode="stub",
+        )
+
+
+def test_run_qualitative_evaluation_raises_on_population_audit_failure(
+    test_decision_report,
+    test_service_brief,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F4: population audit failure must raise.
+
+    Monkeypatch ``audit_population_distribution`` to return a failed
+    result even though the per-response defenses pass. Without F4 the
+    bundle returned with a failed ``population_audit`` field; with F4
+    the orchestrator must raise.
+    """
+    from uzys_synth_consumer.llm.defense import DefenseLayerResult
+    from uzys_synth_consumer.llm.defense import (
+        audit_population_distribution as original_audit,
+    )
+
+    def failing_audit(responses, expected_p_signup, *, tolerance=0.15):
+        _ = original_audit(responses, expected_p_signup, tolerance=tolerance)
+        return DefenseLayerResult(
+            layer="population_audit",
+            passed=False,
+            detail="test-injected audit failure",
+        )
+
+    monkeypatch.setattr(
+        "uzys_synth_consumer.llm.report.audit_population_distribution",
+        failing_audit,
+    )
+
+    with pytest.raises(DefenseFailureError, match="test-injected audit failure"):
+        run_qualitative_evaluation(
+            test_decision_report,
+            service_brief=test_service_brief,
+            generator_mode="stub",
+        )

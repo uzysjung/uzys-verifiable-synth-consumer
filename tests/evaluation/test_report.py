@@ -73,6 +73,33 @@ def test_run_validation_degraded_frame_fails_univariate(
     assert by_id[StepId.UNIVARIATE].status == StepStatus.FAILED
 
 
+def test_run_validation_joint_shuffle_caught_by_bivariate(
+    small_real_frame: pl.DataFrame,
+    joint_shuffled_frame: pl.DataFrame,
+) -> None:
+    """F1 regression: marginals match but joint distribution is broken.
+
+    The joint_shuffled_frame independently permutes each categorical column,
+    so every marginal is identical to small_real_frame but the joint
+    contingency tables diverge. The old marginal-average bivariate check
+    would have passed (TVD per column ≈ 0). The new joint contingency TVD
+    must catch the structural break.
+    """
+    report = run_validation(
+        small_real_frame, joint_shuffled_frame, pmse_perms=5
+    )
+    by_id = {s.step_id: s for s in report.steps}
+    bivariate = by_id[StepId.BIVARIATE]
+    joint_metrics = [
+        m for m in bivariate.metrics if m.name.startswith("joint_tvd_")
+    ]
+    assert len(joint_metrics) > 0, "expected at least one joint_tvd_* metric"
+    assert bivariate.status == StepStatus.FAILED, (
+        f"joint-shuffled frame must fail bivariate; got {bivariate.status} "
+        f"with metrics {[(m.name, m.observed) for m in joint_metrics]}"
+    )
+
+
 def test_run_validation_overall_status_failed_when_step_fails(
     small_real_frame: pl.DataFrame,
     degraded_synthetic_frame: pl.DataFrame,

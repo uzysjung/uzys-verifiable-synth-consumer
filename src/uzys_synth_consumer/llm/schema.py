@@ -48,13 +48,46 @@ class TrialIntent(StrEnum):
 
 # Layer 1: Regex patterns that catch numeric values the LLM must not emit.
 # Each pattern targets a specific numeric-leak class from the A5 literature.
+#
+# Korean number-word coverage (F2): Sino-Korean numerals (일이삼사오육칠팔구
+# for 1-9, 십백천만억조 for 10/100/1000/10000/10^8/10^12) combine into
+# multi-digit values (이십=20, 백이십=120, 삼만=30000). Patterns below
+# REQUIRE at least one power-of-10 character (십/백/천/만/억/조) so common
+# single-char homographs like 이 (this), 삼 (ginseng), 오 (five/coming)
+# don't false-positive. Unit suffix list excludes 세/인/배 which collide
+# with 세그먼트/인터넷/배달.
+_KOREAN_DIGITS = "일이삼사오육칠팔구"
+_KOREAN_POWERS = "십백천만억조"
+_KR_NUM_SEQ = rf"(?:[{_KOREAN_DIGITS}]*[{_KOREAN_POWERS}][{_KOREAN_DIGITS}]*)+"
+_KR_FRACTION_NUMERATOR = rf"(?:\d+|[{_KOREAN_DIGITS}]{{2,}}|{_KR_NUM_SEQ})"
+_KR_FRACTION_DENOMINATOR = rf"(?:\d+|[{_KOREAN_DIGITS}{_KOREAN_POWERS}]+)"
+
+_STATISTICAL_NOTATION_PATTERN = re.compile(
+    r"(?:sigma|σ|\bmu\b|μ|alpha|α|beta|β|\bn\b|\bN\b)\s*[=:]\s*\d+",  # noqa: RUF001
+    re.IGNORECASE,
+)
+
+
 NUMERIC_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "currency",
         re.compile(
             r"[$€¥£]\s*\d|"
-            r"\d[\d,.]*\s*(원|달러|KRW|USD|JPY|EUR|GBP|만원|천원|억원|조원)",
+            r"\d[\d,.]*\s*(원|달러|KRW|USD|JPY|EUR|GBP|만원|천원|억원|조원)|"
+            rf"{_KR_NUM_SEQ}\s*(?:만원|천원|억원|조원|원|달러|위안|엔)",
             re.IGNORECASE,
+        ),
+    ),
+    (
+        "korean_count",
+        re.compile(
+            rf"(?:수)?{_KR_NUM_SEQ}\s*(?:명|개|번|회|건|가구|가지|계좌|사람|사용자|구독자|가입자|명의)"
+        ),
+    ),
+    (
+        "korean_fraction",
+        re.compile(
+            rf"{_KR_FRACTION_NUMERATOR}\s*분\s*의\s*{_KR_FRACTION_DENOMINATOR}"
         ),
     ),
     (
@@ -96,6 +129,14 @@ NUMERIC_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             r"(약|대략|총|평균|모두|approximately|about|around|roughly|total|average)\s+\d{2,}",
             re.IGNORECASE,
         ),
+    ),
+    (
+        "bare_decimal",
+        re.compile(r"\d+\.\d+"),
+    ),
+    (
+        "statistical_notation",
+        _STATISTICAL_NOTATION_PATTERN,
     ),
 ]
 

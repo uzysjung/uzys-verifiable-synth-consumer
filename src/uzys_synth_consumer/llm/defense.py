@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from uzys_synth_consumer.llm.schema import QualitativeResponse, TrialIntent
 
 __all__ = [
+    "DefenseFailureError",
     "DefenseLayerResult",
     "DefenseResult",
     "audit_population_distribution",
@@ -33,6 +34,19 @@ __all__ = [
     "cove_consistency_check",
     "run_all_defenses",
 ]
+
+
+class DefenseFailureError(RuntimeError):
+    """Raised when any defense layer detects a numeric leak.
+
+    The LLM invariant (NORTH_STAR #1) requires that any leak — even in stub
+    mode — aborts the qualitative evaluation. Returning a "failed" report
+    silently would let numeric-leak outputs propagate downstream, violating
+    the project's existence rationale (15/18 LLM-persona papers fail here).
+
+    Raised by ``run_qualitative_evaluation`` after all layers have run so
+    the caller (CLI) can route to ``_fail()`` with the structured detail.
+    """
 
 # Layer 3: subtle numeric leaks that pass the regex but imply a quantity.
 _SUBTLE_LEAK_PATTERNS = [
@@ -138,7 +152,7 @@ def audit_population_distribution(
     responses: list[QualitativeResponse],
     expected_p_signup: float,
     *,
-    tolerance: float = 0.30,
+    tolerance: float = 0.15,
 ) -> DefenseLayerResult:
     """Layer 5: aggregate distribution audit.
 
@@ -147,6 +161,12 @@ def audit_population_distribution(
     If the LLM collectively says 90% "would-definitely-try" but the model
     says P(signup)=0.20, the LLM is overriding the imposed choice in its
     narrative — that's the leak this layer catches.
+
+    Tolerance: ``0.15`` (tightened from 0.30 in persona review F3). The old
+    0.30 let P(stat)=0.22 vs implied=0.50 (delta=0.28) pass, which is too
+    permissive — a 2x overstatement of intent is qualitatively misleading
+    even if it doesn't reach 0.50 absolute. 0.15 keeps the audit meaningful
+    for the 5 intent bands (which span 0.10 to 0.90 in 0.20 steps).
     """
     if not responses:
         return DefenseLayerResult(

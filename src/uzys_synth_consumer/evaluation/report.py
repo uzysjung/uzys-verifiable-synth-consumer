@@ -25,7 +25,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from uzys_synth_consumer.evaluation.metrics import (
+    cramer_v_pair,
     energy_distance,
+    joint_tvd_categorical,
     kish_deff,
     ks_p_value,
     ks_statistic,
@@ -251,7 +253,16 @@ def _run_bivariate(
     synth: pl.DataFrame,
     categorical_vars: Sequence[str],
 ) -> StepResult:
-    """Step 5 — bivariate joint TVD + Cramér V on category pairs."""
+    """Step 5 — bivariate joint TVD + within-frame Cramér V on category pairs.
+
+    Two metrics per pair (v1, v2):
+    - ``joint_tvd_{v1}_{v2}``: TVD between real and synth joint contingency
+      tables. Replaces the prior marginal-TVD average, which silently passed
+      when marginals matched but the joint distribution was wrong.
+    - ``cramer_v_delta_{v1}_{v2}``: |V_real - V_synth| where V is the within-
+      frame association strength. Flags association-structure drift that
+      joint TVD may miss if cell counts are individually close.
+    """
     import itertools
 
     metrics: list[MetricResult] = []
@@ -259,19 +270,39 @@ def _run_bivariate(
 
     available_cats = [c for c in categorical_vars if c in real.columns and c in synth.columns]
     for v1, v2 in itertools.combinations(available_cats, 2):
-        tvd_v1 = tvd_categorical(real[v1], synth[v1])
-        tvd_v2 = tvd_categorical(real[v2], synth[v2])
-        mean_tvd = (tvd_v1 + tvd_v2) / 2
-        outcome = MetricOutcome.PASS if mean_tvd <= 0.05 else MetricOutcome.FAIL
-        if outcome == MetricOutcome.FAIL:
+        joint_observed = joint_tvd_categorical(real[v1], real[v2], synth[v1], synth[v2])
+        joint_outcome = (
+            MetricOutcome.PASS if joint_observed <= 0.05 else MetricOutcome.FAIL
+        )
+        if joint_outcome == MetricOutcome.FAIL:
             failed = True
         metrics.append(
             MetricResult(
                 name=f"joint_tvd_{v1}_{v2}",
-                observed=mean_tvd,
+                observed=joint_observed,
                 threshold=0.05,
-                outcome=outcome,
-                detail={"tvd_v1": tvd_v1, "tvd_v2": tvd_v2},
+                outcome=joint_outcome,
+                detail={"metric": "joint contingency TVD"},
+            )
+        )
+
+        v_real = cramer_v_pair(real[v1], real[v2])
+        v_synth = cramer_v_pair(synth[v1], synth[v2])
+        v_delta = abs(v_real - v_synth)
+        v_outcome = (
+            MetricOutcome.PASS if v_delta <= 0.10 else MetricOutcome.REPORT_ONLY
+        )
+        metrics.append(
+            MetricResult(
+                name=f"cramer_v_delta_{v1}_{v2}",
+                observed=v_delta,
+                threshold=0.10,
+                outcome=v_outcome,
+                detail={
+                    "metric": "within-frame Cramér V delta",
+                    "v_real": v_real,
+                    "v_synth": v_synth,
+                },
             )
         )
 

@@ -19,7 +19,9 @@ import pytest
 
 from uzys_synth_consumer.evaluation.metrics import (
     cramer_v,
+    cramer_v_pair,
     energy_distance,
+    joint_tvd_categorical,
     kish_deff,
     ks_p_value,
     ks_statistic,
@@ -71,6 +73,68 @@ def test_cramer_v_single_category_returns_zero() -> None:
     """chi2 is undefined when n_cols=1; function should return 0.0."""
     s = pl.Series(["a"] * 10)
     assert cramer_v(s, s) == 0.0
+
+
+def test_joint_tvd_identical_joint_is_zero() -> None:
+    """Same (v1, v2) pairs in real and synth → joint TVD = 0."""
+    v1 = pl.Series(["a", "b", "a", "b", "a"])
+    v2 = pl.Series(["x", "y", "x", "y", "x"])
+    assert joint_tvd_categorical(v1, v2, v1, v2) == pytest.approx(0.0)
+
+
+def test_joint_tvd_pure_shuffle_positive() -> None:
+    """Marginals match (v1 and v2 separately) but joint is broken → TVD > 0.
+
+    This is the regression case for F1: the OLD marginal-average bivariate
+    check would have reported TVD=0 here. The joint TVD must surface the
+    structural break.
+    """
+    real_v1 = pl.Series(["a", "a", "b", "b"])
+    real_v2 = pl.Series(["x", "x", "y", "y"])
+    synth_v1 = pl.Series(["a", "a", "b", "b"])  # identical marginal
+    synth_v2 = pl.Series(["y", "y", "x", "x"])  # identical marginal, swapped pairing
+    observed = joint_tvd_categorical(real_v1, real_v2, synth_v1, synth_v2)
+    assert observed > 0.5, f"joint shuffle must produce large TVD; got {observed}"
+
+
+def test_joint_tvd_disjoint_pairs_is_one() -> None:
+    """No overlap in (v1, v2) pairs → joint TVD = 1.0."""
+    real_v1 = pl.Series(["a"] * 4)
+    real_v2 = pl.Series(["x"] * 4)
+    synth_v1 = pl.Series(["b"] * 4)
+    synth_v2 = pl.Series(["y"] * 4)
+    assert joint_tvd_categorical(real_v1, real_v2, synth_v1, synth_v2) == pytest.approx(1.0)
+
+
+def test_joint_tvd_length_mismatch_raises() -> None:
+    bad_v1 = pl.Series(["a"])
+    bad_v2 = pl.Series(["x", "y"])
+    ok = pl.Series(["a", "a"])
+    with pytest.raises(ValueError, match="length mismatch"):
+        joint_tvd_categorical(bad_v1, bad_v2, ok, ok)
+
+
+def test_cramer_v_pair_independent_vars_near_zero() -> None:
+    """Two independent categorical series → V near 0."""
+    rng = np.random.default_rng(7)
+    n = 500
+    v1 = pl.Series(rng.choice(["a", "b", "c"], n))
+    v2 = pl.Series(rng.choice(["x", "y", "z"], n))
+    assert cramer_v_pair(v1, v2) < 0.15
+
+
+def test_cramer_v_pair_perfect_association_near_one() -> None:
+    """Two perfectly determined series → V near 1."""
+    v1 = pl.Series(["a", "b", "c"] * 50)
+    v2 = pl.Series(["x", "y", "z"] * 50)  # 1-to-1 mapping with v1
+    assert cramer_v_pair(v1, v2) > 0.95
+
+
+def test_cramer_v_pair_single_category_returns_zero() -> None:
+    """Either series with 1 unique value → undefined chi2 → V = 0."""
+    v1 = pl.Series(["a"] * 10)
+    v2 = pl.Series(["x", "y"] * 5)
+    assert cramer_v_pair(v1, v2) == 0.0
 
 
 def test_ks_statistic_identical_distributions_is_zero() -> None:

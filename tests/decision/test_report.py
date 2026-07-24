@@ -82,3 +82,35 @@ def test_run_evaluation_json_serializable(
     restored = DecisionReport.model_validate_json(json_str)
     assert restored.service_name == report.service_name
     assert len(restored.predictions) == len(report.predictions)
+
+
+def test_decision_report_json_preserves_exploratory_tag(
+    small_population: pl.DataFrame,
+    small_service_brief: ServiceBrief,
+) -> None:
+    """F24: JSON serialization must preserve EXPLORATORY provenance.
+
+    Downstream modules (LLM module 7, reporting module 8) read this JSON
+    and rely on overall_provenance == EXPLORATORY to render the warning.
+    If serialization ever silently stripped or downgraded the tag, those
+    modules would lose their fail-safe signal. Round-trip + raw-string
+    inspection both lock the invariant.
+    """
+    import json
+
+    report = run_evaluation(small_population, small_service_brief)
+    json_str = report.model_dump_json()
+    raw = json.loads(json_str)
+
+    assert raw["overall_provenance"] == "exploratory", (
+        f"raw JSON lost EXPLORATORY tag: got {raw['overall_provenance']!r}"
+    )
+    for pred_raw in raw["predictions"]:
+        assert pred_raw["model_provenance"] == "exploratory", (
+            f"prediction lost EXPLORATORY tag: got {pred_raw['model_provenance']!r}"
+        )
+
+    restored = DecisionReport.model_validate_json(json_str)
+    assert restored.overall_provenance is EvidenceProvenance.EXPLORATORY
+    for pred in restored.predictions:
+        assert pred.model_provenance is EvidenceProvenance.EXPLORATORY

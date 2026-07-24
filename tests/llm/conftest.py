@@ -53,13 +53,13 @@ def test_decision_report() -> DecisionReport:
 
 @pytest.fixture
 def high_signup_report() -> DecisionReport:
-    """P(signup)=0.60 — maps to would-definitely-try intent."""
+    """P(signup)=0.80 — maps to would-definitely-try intent (band >= 0.775)."""
     pred = DecisionLayerPrediction(
         segment_label="young_adults",
         n_consumers=500,
-        p_signup=0.60,
+        p_signup=0.80,
         p_paid_given_signup=0.50,
-        p_paid=0.30,
+        p_paid=0.40,
         model_name="test",
         model_version="0",
         model_provenance=EvidenceProvenance.EXPLORATORY,

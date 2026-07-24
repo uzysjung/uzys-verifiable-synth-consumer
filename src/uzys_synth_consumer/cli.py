@@ -48,6 +48,7 @@ from uzys_synth_consumer.ingestion import (
     render_ingestion_report,
 )
 from uzys_synth_consumer.llm import (
+    DefenseFailureError,
     GeneratorModeError,
     render_qualitative_report,
     run_qualitative_evaluation,
@@ -747,6 +748,9 @@ def robustness_test(
         )
     except GeneratorModeError as exc:
         _fail(str(exc))
+        return
+    except DefenseFailureError as exc:
+        _fail(f"5-layer defense failed: {exc}")
         return
 
     if output is not None:

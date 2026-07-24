@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from uzys_synth_consumer.reporting.schema import (
+    EvidenceLevel,
     EvidenceTag,
     ReportArtifact,
     ReportProvenance,
@@ -35,7 +36,7 @@ def build_report(
     validation_report_path: Path | None = None,
     decision_report_path: Path | None = None,
     qualitative_report_path: Path | None = None,
-    evidence_level: str = "EXPLORATORY_ONLY",
+    evidence_level: EvidenceLevel = EvidenceLevel.EXPLORATORY_ONLY,
     data_sources: list[str] | None = None,
     n_eff: float | None = None,
     design_effect: float | None = None,

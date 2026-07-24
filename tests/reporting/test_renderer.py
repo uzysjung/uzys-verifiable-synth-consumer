@@ -25,10 +25,19 @@ def test_render_html_produces_valid_html(
 def test_render_html_includes_exploratory_warning(
     tmp_decision_json,
 ) -> None:
+    """F24: HTML report must carry the unmissable EXPLORATORY banner.
+
+    The banner text includes the explicit usage prohibition
+    ("매출 예측이나 투자 근거로 사용을 금지합니다") so a reader cannot
+    miss the simulator-only nature of the numbers. Strengthening from
+    a substring check to the full prohibition sentence catches accidental
+    banner softening.
+    """
     report = build_report(service_name="Test", decision_report_path=tmp_decision_json)
     html = render_html(report)
-    assert "EXPLORATORY" in html
-    assert "시뮬레이션" in html or "simulation" in html.lower()
+    assert "EXPLORATORY ONLY" in html, "banner header missing"
+    assert "시뮬레이션" in html, "simulation disclaimer missing"
+    assert "금지" in html, "usage-prohibition language missing"
 
 
 def test_render_html_includes_decision_predictions_table(

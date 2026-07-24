@@ -86,8 +86,23 @@ def test_population_audit_passes_when_within_tolerance() -> None:
         _make_response(intent=TrialIntent.LEANING_TOWARD),
         _make_response(intent=TrialIntent.NEUTRAL),
     ]
-    result = audit_population_distribution(responses, expected_p_signup=0.40)
+    result = audit_population_distribution(responses, expected_p_signup=0.55)
     assert result.passed
+
+
+def test_population_audit_rejects_moderate_divergence() -> None:
+    """Tightened tolerance (F3): delta=0.20 must fail.
+
+    Before F3, tolerance=0.30 let implied=0.575 pass for expected=0.375
+    (delta=0.20). That allowed a roughly 50% relative overstatement of
+    intent — too permissive for the 5-band scheme. Default 0.15 rejects it.
+    """
+    responses = [
+        _make_response(intent=TrialIntent.LEANING_TOWARD),
+        _make_response(intent=TrialIntent.NEUTRAL),
+    ]
+    result = audit_population_distribution(responses, expected_p_signup=0.375)
+    assert not result.passed
 
 
 def test_population_audit_fails_when_divergent() -> None:

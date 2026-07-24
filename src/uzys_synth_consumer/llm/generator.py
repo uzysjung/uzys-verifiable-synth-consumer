@@ -89,16 +89,21 @@ def _infer_trial_intent(p_signup: float) -> TrialIntent:
     """Map P(signup) band to trial_intent label.
 
     This mapping is owned by the statistical engine (not the LLM) — the
-    LLM never sees the numeric probability. The band boundaries are
-    coarse and documented; downstream code can refine.
+    LLM never sees the numeric probability. Band boundaries are the
+    midpoints between adjacent ``intent_weights`` (audit_population_distribution):
+    0.10 / 0.30 / 0.50 / 0.65 / 0.90. This guarantees that for any
+    p_signup within a band, |implied_weight - p_signup| stays inside the
+    layer-5 tolerance of 0.15 — without this realignment, NEUTRAL's
+    midpoint (0.20) drifted 0.30 from its weight (0.50), which the old
+    tolerance=0.30 hid and the tightened 0.15 surfaced.
     """
-    if p_signup >= 0.40:
+    if p_signup >= 0.775:
         return TrialIntent.WOULD_DEFINITELY_TRY
-    if p_signup >= 0.25:
+    if p_signup >= 0.575:
         return TrialIntent.LEANING_TOWARD
-    if p_signup >= 0.15:
+    if p_signup >= 0.40:
         return TrialIntent.NEUTRAL
-    if p_signup >= 0.05:
+    if p_signup >= 0.20:
         return TrialIntent.LEANING_AGAINST
     return TrialIntent.WOULD_NOT_TRY
 

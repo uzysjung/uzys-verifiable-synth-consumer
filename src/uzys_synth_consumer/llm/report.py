@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from uzys_synth_consumer.decision.schema import DecisionReport, ServiceBrief
 from uzys_synth_consumer.llm.defense import (
+    DefenseFailureError,
     DefenseLayerResult,
     DefenseResult,
     audit_population_distribution,
@@ -63,6 +64,12 @@ def run_qualitative_evaluation(
 
     Returns:
         LLMReportBundle with the QualitativeReport + defense layer outcomes.
+
+    Raises:
+        DefenseFailureError: If any layer (constitutional critic, CoVe
+            consistency, or population audit) detects a numeric leak.
+            Per NORTH_STAR invariant #1, leaks must abort the report
+            rather than return silently (persona finding F4).
     """
     resolved_mode = resolve_generator_mode(generator_mode)
 
@@ -82,6 +89,24 @@ def run_qualitative_evaluation(
         len(decision_report.predictions), 1
     )
     pop_audit = audit_population_distribution(responses, mean_p_signup)
+
+    failed_layers: list[DefenseLayerResult] = [
+        layer
+        for result in defense_results
+        for layer in result.layers
+        if not layer.passed
+    ]
+    if not pop_audit.passed:
+        failed_layers.append(pop_audit)
+
+    if failed_layers:
+        details = "; ".join(
+            f"{layer.layer}: {layer.detail}" for layer in failed_layers
+        )
+        raise DefenseFailureError(
+            f"5-layer numeric-leak defense failed on {len(failed_layers)} "
+            f"layer(s): {details}"
+        )
 
     report = QualitativeReport(
         service_name=decision_report.service_name,

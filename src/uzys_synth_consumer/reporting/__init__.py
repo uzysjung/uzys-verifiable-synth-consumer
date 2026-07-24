@@ -16,6 +16,7 @@ from uzys_synth_consumer.reporting.renderer import (
     render_html_to_file,
 )
 from uzys_synth_consumer.reporting.schema import (
+    EvidenceLevel,
     EvidenceTag,
     ReportArtifact,
     ReportProvenance,
@@ -23,6 +24,7 @@ from uzys_synth_consumer.reporting.schema import (
 )
 
 __all__ = [
+    "EvidenceLevel",
     "EvidenceTag",
     "RenderError",
     "ReportArtifact",

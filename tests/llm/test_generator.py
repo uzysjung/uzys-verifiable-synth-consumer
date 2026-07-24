@@ -9,7 +9,11 @@ from uzys_synth_consumer.llm.generator import (
     generate_qualitative_response,
     resolve_generator_mode,
 )
-from uzys_synth_consumer.llm.schema import QualitativeResponse, TrialIntent
+from uzys_synth_consumer.llm.schema import (
+    NUMERIC_LEAK_PATTERNS,
+    QualitativeResponse,
+    TrialIntent,
+)
 
 
 def test_resolve_generator_mode_defaults_to_stub(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -71,7 +75,12 @@ def test_stub_generator_maps_p_signup_to_trial_intent(
     test_decision_report,
     high_signup_report,
 ) -> None:
-    """P(signup)=0.223 → leaning-against; P(signup)=0.60 → would-definitely-try."""
+    """P(signup)=0.223 → leaning-against; P(signup)=0.80 → would-definitely-try.
+
+    Band boundaries are realigned to intent_weight midpoints (0.20/0.40/
+    0.575/0.775) so that any p_signup in a band stays within the layer-5
+    audit tolerance of |implied_weight - p_signup| ≤ 0.15.
+    """
     low = generate_qualitative_response(
         service_brief=test_service_brief,
         prediction=test_decision_report.predictions[0],
@@ -91,15 +100,30 @@ def test_stub_response_contains_zero_numeric_leaks(
     test_service_brief,
     test_decision_report,
 ) -> None:
-    """The stub response must pass the numeric-leak validator (layer 1)."""
+    """The stub response must pass every pattern in NUMERIC_LEAK_PATTERNS.
+
+    This is a regression lock (F5): the stub is the fixture for all 5
+    defense layers. If a new pattern is added (F2 Korean number-words,
+    F15 bare decimals), this test verifies the stub does not regress.
+    """
     response = generate_qualitative_response(
         service_brief=test_service_brief,
         prediction=test_decision_report.predictions[0],
         generator_mode="stub",
     )
-    # If this doesn't raise, the stub is clean
-    assert response.comprehension
-    assert response.qualitative_reason
+    for field_name in (
+        "comprehension",
+        "problem_relevance",
+        "perceived_value",
+        "qualitative_reason",
+    ):
+        text = getattr(response, field_name)
+        for leak_class, pattern in NUMERIC_LEAK_PATTERNS:
+            match = pattern.search(text)
+            assert match is None, (
+                f"Field {field_name!r} leaked {leak_class!r}: {match.group()!r} "
+                f"in text: {text!r}"
+            )
 
 
 def test_live_generator_raises_not_implemented(

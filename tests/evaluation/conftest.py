@@ -59,3 +59,22 @@ def degraded_synthetic_frame() -> pl.DataFrame:
             "employment": rng.choice(["employed", "employed"], n),  # collapsed
         }
     )
+
+
+@pytest.fixture
+def joint_shuffled_frame(small_real_frame: pl.DataFrame) -> pl.DataFrame:
+    """Frame with matching marginals but shuffled joint structure.
+
+    Each categorical column is independently permuted relative to the real
+    frame. Marginal distributions are identical (so old marginal-average
+    bivariate check would have passed), but the joint contingency tables
+    diverge sharply. Used by F1 regression test.
+    """
+    import numpy as np
+
+    rng = np.random.default_rng(999)
+    df = small_real_frame.clone()
+    for col in ("gender", "region", "household_size", "education", "employment"):
+        permuted = rng.permutation(df[col].to_list())
+        df = df.with_columns(pl.Series(col, permuted))
+    return df

@@ -11,6 +11,7 @@ Live mode (pydantic-ai Agent) is the documented upgrade path.
 """
 
 from uzys_synth_consumer.llm.defense import (
+    DefenseFailureError,
     DefenseLayerResult,
     DefenseResult,
     audit_population_distribution,
@@ -35,6 +36,7 @@ from uzys_synth_consumer.llm.schema import (
 
 __all__ = [
     "NUMERIC_LEAK_PATTERNS",
+    "DefenseFailureError",
     "DefenseLayerResult",
     "DefenseResult",
     "GeneratorModeError",
