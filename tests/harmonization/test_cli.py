@@ -32,8 +32,8 @@ class TestValidateRawDataCommand:
         )
         assert result.exit_code == 0, result.stderr
         payload = json.loads(result.stdout)
-        assert payload["canonical_count"] == 8
-        # The real config fully covers all sources, so no blocking gaps.
+        assert payload["canonical_count"] == 17
+        # The real config fully covers all required vars, so no blocking gaps.
         blocking = [g for g in payload["gaps"] if g["is_blocking"]]
         assert blocking == []
 

@@ -139,14 +139,44 @@ def test_apply_harmonization_raises_for_unknown_source(
         apply_harmonization(raw, "nonexistent_source", config)
 
 
-def test_apply_harmonization_raises_when_source_column_missing(
+def test_apply_harmonization_raises_when_required_source_column_missing(
     fixture_xlsx_path: Path,
     real_config_path: Path,
 ) -> None:
+    """Required source columns absent from data → LoadError.
+
+    Optional source columns missing is lenient (skipped silently) so that
+    a small test fixture or a partial data file doesn't break the loader
+    on optional behavioral variables. Only required canonical vars
+    (age/gender/region/household_size/income/weight) trigger the raise.
+    """
     config = load_harmonization(real_config_path)
     raw = load_nia_digital_divide(fixture_xlsx_path).drop("ADQ2")
-    with pytest.raises(LoadError, match=r"Source columns.*absent"):
+    with pytest.raises(LoadError, match=r"Required source columns absent"):
         apply_harmonization(raw, "nia_digital_divide", config)
+
+
+def test_apply_harmonization_skips_missing_optional_source_columns(
+    fixture_xlsx_path: Path,
+    real_config_path: Path,
+) -> None:
+    """Optional source columns absent from data → silently skipped.
+
+    A test fixture with only the original 8 demographic columns should not
+    break the loader now that the config also references Q3-Q31 (optional
+    behavioral) — those mappings are skipped, and the output contains only
+    the canonical vars whose source columns are present.
+    """
+    config = load_harmonization(real_config_path)
+    raw = load_nia_digital_divide(fixture_xlsx_path)
+    canonical = apply_harmonization(raw, "nia_digital_divide", config)
+    behavioral = {
+        "internet_at_home", "internet_recency",
+        "pc_use_days_per_month", "smartphone_use_days_per_month", "tablet_use_days_per_month",
+        "media_content_use_pc", "media_content_use_mobile",
+        "digital_edu_awareness", "digital_edu_demand_basic",
+    }
+    assert behavioral.isdisjoint(set(canonical.columns))
 
 
 @pytest.mark.integration
@@ -164,7 +194,62 @@ def test_loader_against_real_nia_2025_data(real_nia_path: Path | None) -> None:
     assert raw.shape[0] == 7000  # general_public stratum size per NIA 2025
 
     canonical = apply_harmonization(raw, "nia_digital_divide", config)
-    assert canonical.shape == (7000, 8)
+    # 17 = 6 required + 2 optional demographics + 9 optional behavioral
+    assert canonical.shape == (7000, 17)
     assert int(canonical["gender"].null_count()) == 0
     assert int(canonical["region"].null_count()) == 0
     assert int(canonical["income_monthly_krw"].null_count()) == 0
+
+
+@pytest.mark.integration
+def test_loader_maps_behavioral_variables_from_real_nia_data(
+    real_nia_path: Path | None,
+) -> None:
+    """F-behavioral: verify the 9 new behavioral value_maps translate correctly.
+
+    Uses the real NIA general_public stratum to confirm: (a) every behavioral
+    canonical column is present after harmonization, (b) each value is one of
+    the declared canonical categories (no value_map leakage), (c) PC days and
+    smartphone days stay in their declared ranges.
+    """
+    if real_nia_path is None:
+        pytest.skip("Real NIA 2025 XLSX not present; data is gitignored")
+
+    config = load_harmonization()
+    raw = load_nia_digital_divide(real_nia_path)
+    canonical = apply_harmonization(raw, "nia_digital_divide", config)
+
+    expected_categorical_categories = {
+        "internet_at_home": {"yes", "no"},
+        "media_content_use_pc": {"never", "rarely", "sometimes", "often"},
+        "media_content_use_mobile": {"never", "rarely", "sometimes", "often"},
+        "digital_edu_demand_basic": {"yes", "no"},
+    }
+    for col, allowed in expected_categorical_categories.items():
+        actual = set(canonical[col].drop_nulls().unique().to_list())
+        unknown = actual - allowed
+        assert not unknown, f"{col} produced unmapped values: {unknown}"
+
+    expected_ordinal_categories = {
+        "internet_recency": {"within_month", "over_month", "never"},
+        "digital_edu_awareness": {
+            "participated", "aware_no_participation",
+            "heard_vaguely", "never_heard",
+        },
+    }
+    for col, allowed in expected_ordinal_categories.items():
+        actual = set(canonical[col].drop_nulls().unique().to_list())
+        unknown = actual - allowed
+        assert not unknown, f"{col} produced unmapped values: {unknown}"
+
+    for days_col in (
+        "pc_use_days_per_month",
+        "smartphone_use_days_per_month",
+        "tablet_use_days_per_month",
+    ):
+        non_null = canonical[days_col].drop_nulls()
+        if non_null.len() > 0:
+            col_min = non_null.min()
+            col_max = non_null.max()
+            assert col_min >= 0, f"{days_col} min {col_min} below range"
+            assert col_max <= 31, f"{days_col} max {col_max} above range"

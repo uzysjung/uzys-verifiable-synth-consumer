@@ -83,16 +83,26 @@ def apply_harmonization(
     Columns the source does not map (e.g. household_size for sources that
     only have a household_type indicator) are simply absent from the output;
     strict-mode coverage is enforced separately by the harmonization validator.
+
+    A mapped source column that is missing from ``df`` is fatal when the
+    canonical variable is required (real codebook/data mismatch). When the
+    canonical variable is optional, the mapping is skipped — downstream
+    code already handles optional-variable absence via the schema contract.
     """
     mappings = config.source_mappings.get(source_id)
     if mappings is None:
         raise LoadError(f"No mapping block for source {source_id!r} in harmonization config")
 
-    missing_columns = [m.source_var for m in mappings.values() if m.source_var not in df.columns]
-    if missing_columns:
+    required_canonical = {v.name for v in config.canonical_variables if v.required}
+    missing_required_cols = [
+        m.source_var
+        for canonical_name, m in mappings.items()
+        if canonical_name in required_canonical and m.source_var not in df.columns
+    ]
+    if missing_required_cols:
         raise LoadError(
-            f"Source columns referenced by mapping but absent from data: "
-            f"{missing_columns}. Data columns: {df.columns[:8]}..."
+            f"Required source columns absent from data: {missing_required_cols}. "
+            f"Data columns: {df.columns[:8]}..."
         )
 
     canonical_names = {v.name for v in config.canonical_variables}
@@ -100,6 +110,8 @@ def apply_harmonization(
     renames: dict[str, str] = {}
 
     for canonical_name, mapping in mappings.items():
+        if mapping.source_var not in df.columns:
+            continue
         if mapping.value_map:
             output = output.with_columns(
                 _build_replace_expr(mapping.source_var, mapping.value_map).alias(canonical_name)
