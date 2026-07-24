@@ -135,3 +135,25 @@ evaluation_metadata:
   notes: |
     실제 선택 데이터(RP) 없음 — 모든 채택 확률은 stated-preference 기반 추정.
     Phase 2에서 실제 서비스 런칭 후 행동 데이터 확보 시 VALIDATED_DECISION 승급 가능.
+
+
+# concept_card_overlay: ServiceConceptCard.from_brief() 가 소비하는 정성 오버레이.
+# service_brief 의 정체성(service_name, category, price)은 그대로 상속하고,
+# 이 오버레이는 한 줄 요약 / 비전 / 해결 문제 / 차별점 / 런칭 맥락만 추가한다.
+# 숫자 가격/확률/전환율은 절대 이 섹션에 두지 않는다 — 통계 엔진 전용.
+concept_card_overlay:
+  one_liner: "한국 콘텐츠 우선 추천과 자녀 프로필 분리를 제공하는 통합 OTT"
+  vision: |
+    한국 시청자가 겪는 다중 구독 비용 부담과 자녀/성인 콘텐츠 혼재 문제를
+    단일 월 정액 요금제로 해결한다. 한국 드라마와 예능을 우선 추천하면서
+    자녀 보호 프로필을 분리하고, 가족 전체의 OTT 구독을 한곳에서 관리한다.
+  problem_addressed:
+    - "다중 OTT 구독으로 인한 월 평균 5만원 이상 지출 부담"
+    - "자녀와 성인 콘텐츠가 섞여 있는 통합 계정 강제"
+    - "한국 드라마/예능 신작 discovery의 어려움"
+  differentiators:
+    - "한국 드라마/예능 우선 추천 (top-N 리스팅)"
+    - "최대 5개 사용자 프로필 + 자녀 보호 모드 기본 지원"
+    - "타 OTT 구독 통합 관리 대시보드"
+    - "광고 없는 시청 경험, 단일 요금제"
+  launch_context: "2025년 하반기 한국 시장 우선 런칭, 이후 동남아 확장 검토"
