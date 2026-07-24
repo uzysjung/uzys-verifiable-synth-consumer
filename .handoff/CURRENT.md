@@ -1,54 +1,75 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-24T09:00:00+09:00
+- Updated: 2026-07-24T11:30:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: 828fd3a (NORTH_STAR.md written)
+- Commit: fb1632d (P0 fixes F1-F6, F15, F24 complete)
 - Working tree: clean
-- Open PRs: none (30 commits unpushed)
+- Open PRs: none (32 commits unpushed)
 
 ## Current state
 
-Phase D 8/8 modules complete (251 tests, 45 source files). Pipeline skeleton operational
-end-to-end: NIA load → synthpop::syn → validate → choice sim + logit → LLM defense → HTML report.
+Phase D 8/8 framework complete. Phase 3 first milestone (persona review P0
+fixes) complete — 7 findings closed in one atomic commit. All 3 NORTH_STAR
+invariants now have regression coverage.
 
-NORTH_STAR.md (commit 828fd3a) redefines project phases: Phase 2 (framework) done, **Phase 3
-(data + hardening) is current**. Core limitation documented: WTP is circular (simulator params
-recovered, not real consumer preference), no behavioral variables beyond 8 demographics, stub LLM
-only.
-
-Multi-persona review completed (4 personas, 73 raw → 23 deduped findings). Findings persisted to
-`docs/reviews/persona-review-phase-d.md` (commit pending). 6 P0, 11 P1, 6 P2.
+265 tests passing (was 251; +14 regression tests added). mypy strict clean
+(45 source files). ruff clean.
 
 ## Verified
 
-- `uv run poe test` → 251 passed (2026-07-23)
 - `uv run poe lint` → All checks passed (ruff)
 - `uv run poe typecheck` → Success: no issues in 45 source files (mypy strict)
+- `uv run poe test` → 265 passed (2026-07-24)
 - `git status --short` → clean
-- End-to-end CLI: all 8 commands smoke-tested against real NIA 2025 data
-- S_pMSE = 1.0000 on real NIA validation (self-comparison sanity)
-- Persona review findings: persisted to docs/reviews/persona-review-phase-d.md
+- F2 Korean regex: 14/14 leak cases caught, 12/12 clean cases pass
+  (including 이 분의 이야기, 삼계탕, 세그먼트 homograph traps)
+- F1 regression: joint-shuffled frame (matching marginals, broken joints)
+  now fails bivariate check; old marginal-average check would have passed
+
+## Closed findings (commit fb1632d)
+
+| ID | Invariant | Fix |
+|---|---|---|
+| F4 | #1 LLM no numerics | DefenseFailureError raised on any defense failure |
+| F2 | #1 | Korean number-words regex (오십만원, 백명, 수십명, 십분의 일) |
+| F15 | #1 | Bare decimal (0.5) + statistical notation (n=500, sigma=0.05) |
+| F3+F6 | #1 | tolerance 0.30→0.15 + intent band realignment |
+| F1 | #2 holdout | Joint contingency TVD + within-frame Cramér V delta |
+| F5 | test quality | Stub-response leak test iterates all patterns |
+| F24 | #3 EXPLORATORY | EvidenceLevel StrEnum blocks VALIDATED_* promotion |
 
 ## What's left
 
-- **6 P0 findings unfixed** (F1-F6 in docs/reviews/persona-review-phase-d.md)
-- **30 commits unpushed** — no PR created yet
-- **NORTH_STAR.md Phase 3 checklist** all unchecked: persona fixes, NIA behavioral vars,
-  KISDI data, CBC conjoint design, real LLM integration, MDIS data
-- simPop R package failed to install (lme4/xgboost compile chain) — synthpop only
+- **11 P1 findings** unfixed (F7-F17 in docs/reviews/persona-review-phase-d.md):
+  nperms inconsistency, _fail NoReturn annotation, R bridge error handling,
+  consumer.get silent defaults, self-comparison test triviality, etc.
+- **6 P2 findings** unfixed (F18-F23)
+- **32 commits unpushed** — no PR created yet
+- **NORTH_STAR Phase 3 next items** (after P1/P2 cleanup):
+  - NIA behavioral variable harmonization (Q3, Q10, Q11, Q12, Q30/31)
+  - KISDI 미디어패널 data acquisition
+  - CBC Conjoint survey design
+  - Live LLM integration (API key)
+  - MDIS 소비생활조사 data
 
 ## Next action
 
-Fix F2 (한국어 숫자어 regex bypass) in `src/uzys_synth_consumer/llm/schema.py` — add
-`korean_number_currency` and `korean_number_count` pattern classes to `NUMERIC_LEAK_PATTERNS`.
-This closes ~48 of ~77 known bypass vectors. Then F1 → F3 → F4 → F5 → F7 per the
-recommended order in `docs/reviews/persona-review-phase-d.md`.
+Decide between two paths:
+- **(a) Continue P1/P2 cleanup** — close 17 more findings (cosmetic + test
+  quality + error handling). Low risk, fast, but doesn't advance toward
+  real-data capability.
+- **(b) Pivot to NIA behavioral variable harmonization** — give synthetic
+  consumers actual preferences beyond demographics. Direct contribution
+  to NORTH_STAR Phase 4 (real survey capability) entry conditions.
+
+Recommendation: **(b)**. The P1/P2 findings are not invariant violations
+they're quality improvements. Phase 3's goal is "살 붙이기" per NORTH_STAR
+decision framework; behavioral variables move toward Phase 4.
 
 ## References
 
 - `docs/NORTH_STAR.md` — live direction document (read first on resume)
-- `docs/reviews/persona-review-phase-d.md` — 23 deduped findings (P0/P1/P2)
+- `docs/reviews/persona-review-phase-d.md` — 23 findings (P0 closed, P1/P2 open)
 - `docs/METHODOLOGY.md` — statistical engine + LLM separation contract
-- `docs/VALIDATION_PROTOCOL.md` — 10-step validation recipe
 - `MEMORY.md` — durable facts (stack, patterns, R bridge install path)
