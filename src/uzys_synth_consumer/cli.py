@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 9 subcommands.
+"""CLI entry point — ``uzys`` command with 11 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -9,6 +9,8 @@ Implementation status (Phase D):
 * ``validate-population`` / ``evaluate-service`` / ``robustness-test`` /
   ``generate-report`` — pending, raise NotImplementedError.
 * ``export-survey`` — ✅ implemented (CBC design → CSV + JSON for fielding)
+* ``simulate-responses`` — ✅ implemented (synthetic CBC choices from MNL)
+* ``analyze-responses`` — ✅ implemented (conditional logit on response CSV)
 """
 
 from __future__ import annotations
@@ -26,13 +28,19 @@ if TYPE_CHECKING:
 
 from uzys_synth_consumer.decision import (
     BriefError,
+    CBCDesign,
     CBCDesignConfig,
+    CBCResponseSimulatorConfig,
+    fit_cbc_mnl,
     generate_cbc_design,
     load_service_brief,
+    read_responses_csv,
     render_decision_report,
     run_evaluation,
+    simulate_cbc_responses,
     write_design_csv,
     write_design_json,
+    write_responses_csv,
 )
 from uzys_synth_consumer.evaluation import (
     render_validation_report,
@@ -893,6 +901,117 @@ def export_survey(
     )
     console.print(f"  CSV  → {csv_path} ({csv_path.stat().st_size:,} bytes)")
     console.print(f"  JSON → {json_path} ({json_path.stat().st_size:,} bytes)")
+
+
+@app.command(name="simulate-responses")
+def simulate_responses(
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to cbc_design.json from export-survey"),
+    ],
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="Output CSV path for responses"),
+    ] = Path("responses.csv"),
+    n_respondents: Annotated[
+        int,
+        typer.Option("--respondents", "-n", help="Number of synthetic respondents"),
+    ] = 200,
+    seed: Annotated[
+        int,
+        typer.Option("--seed", help="Random seed for reproducibility"),
+    ] = 42,
+) -> None:
+    """Simulate CBC responses from a design JSON (for testing/demo).
+
+    Generates synthetic choices using an MNL model with realistic Korean
+    OTT part-worths. Useful for end-to-end pipeline testing without real
+    fielding data.
+    """
+    if not design_path.exists():
+        _fail(f"Design file not found: {design_path}")
+        return
+
+    design = CBCDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    config = CBCResponseSimulatorConfig(seed=seed)
+    response_set = simulate_cbc_responses(design, n_respondents=n_respondents, config=config)
+
+    write_responses_csv(response_set, output)
+
+    console = Console()
+    console.print(
+        f"[green]Simulated[/green] {len(response_set.responses)} choices "
+        f"({n_respondents} respondents x {len(design.tasks)} tasks)"
+    )
+    console.print(f"  → {output} ({output.stat().st_size:,} bytes)")
+
+
+@app.command(name="analyze-responses")
+def analyze_responses(
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to cbc_design.json from export-survey"),
+    ],
+    responses_path: Annotated[
+        Path,
+        typer.Argument(help="Path to response CSV (from fielding or simulate-responses)"),
+    ],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Analyze CBC responses with conditional logit (McFadden MNL).
+
+    Loads a design JSON and response CSV, fits a conditional logit model,
+    and prints part-worth estimates with standard errors.
+    """
+    if not design_path.exists():
+        _fail(f"Design file not found: {design_path}")
+        return
+    if not responses_path.exists():
+        _fail(f"Response file not found: {responses_path}")
+        return
+
+    design = CBCDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    response_set = read_responses_csv(responses_path)
+
+    result = fit_cbc_mnl(design, response_set)
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "design_id": design.design_id,
+            "n_responses": result.n_obs,
+            "converged": result.success,
+            "log_likelihood": result.log_likelihood,
+            "coefficients": dict(
+                zip(result.coef_names, result.coef.tolist(), strict=True)
+            ),
+            "std_errors": result.std_errors.tolist(),
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print(
+        f"\n[bold cyan]Conditional Logit Results[/bold cyan] "
+        f"(design={design.design_id}, n={result.n_obs})"
+    )
+    console.print(f"  Converged: {'yes' if result.success else 'NO'}")
+    console.print(f"  Log-likelihood: {result.log_likelihood:.2f}\n")
+
+    table = Table(title="Part-Worth Estimates", show_lines=False)
+    table.add_column("Attribute", style="cyan", no_wrap=True)
+    table.add_column("Estimate", justify="right")
+    table.add_column("Std. Error", justify="right")
+    table.add_column("Sign", justify="center")
+
+    se = result.std_errors
+    for i, name in enumerate(result.coef_names):
+        est = float(result.coef[i])
+        sign = "[green]+[/green]" if est > 0 else "[red]-[/red]"
+        table.add_row(name, f"{est:+.4f}", f"{se[i]:.4f}", sign)
+
+    console.print(table)
 
 
 if __name__ == "__main__":
