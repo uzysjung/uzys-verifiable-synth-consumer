@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 8 subcommands.
+"""CLI entry point — ``uzys`` command with 9 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -8,6 +8,7 @@ Implementation status (Phase D):
   R is installed — use ``--dry-run`` for loader-only validation)
 * ``validate-population`` / ``evaluate-service`` / ``robustness-test`` /
   ``generate-report`` — pending, raise NotImplementedError.
+* ``export-survey`` — ✅ implemented (CBC design → CSV + JSON for fielding)
 """
 
 from __future__ import annotations
@@ -25,9 +26,13 @@ if TYPE_CHECKING:
 
 from uzys_synth_consumer.decision import (
     BriefError,
+    CBCDesignConfig,
+    generate_cbc_design,
     load_service_brief,
     render_decision_report,
     run_evaluation,
+    write_design_csv,
+    write_design_json,
 )
 from uzys_synth_consumer.evaluation import (
     render_validation_report,
@@ -820,6 +825,74 @@ def generate_report(
     console = Console()
     console.print(render_report_preview(report))
     console.print(f"\n[green]Wrote[/green] {output} ({output.stat().st_size:,} bytes)")
+
+
+@app.command(name="export-survey")
+def export_survey(
+    output_dir: Annotated[
+        Path,
+        typer.Option(
+            "--output-dir",
+            "-o",
+            help="Directory for exported CSV + JSON files",
+        ),
+    ] = Path("survey/"),
+    n_tasks: Annotated[
+        int,
+        typer.Option("--tasks", "-t", help="CBC tasks per respondent"),
+    ] = 10,
+    n_profiles: Annotated[
+        int,
+        typer.Option("--profiles", help="Profiles per task (2-4)"),
+    ] = 3,
+    n_respondents: Annotated[
+        int,
+        typer.Option("--respondents", help="Planned respondents for design sizing"),
+    ] = 300,
+    seed: Annotated[
+        int,
+        typer.Option("--seed", help="Random seed for reproducibility"),
+    ] = 42,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable summary")] = False,
+) -> None:
+    """Generate a D-efficient CBC design and export to CSV + JSON for survey fielding.
+
+    Produces platform-ready files importable into Qualtrics, Google Forms,
+    or any survey tool. The design is optimized under null prior (beta=0).
+    """
+    config = CBCDesignConfig(
+        n_tasks_per_respondent=n_tasks,
+        n_profiles_per_task=n_profiles,
+        n_planned_respondents=n_respondents,
+        random_seed=seed,
+    )
+    design = generate_cbc_design(config)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = output_dir / "cbc_design.csv"
+    json_path = output_dir / "cbc_design.json"
+    write_design_csv(design, csv_path)
+    write_design_json(design, json_path)
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "design_id": design.design_id,
+            "d_efficiency": design.d_efficiency,
+            "n_tasks": len(design.tasks),
+            "n_profiles_per_task": n_profiles,
+            "csv_path": str(csv_path),
+            "json_path": str(json_path),
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    console = Console()
+    console.print(
+        f"[green]Generated[/green] CBC design [cyan]{design.design_id}[/cyan] "
+        f"({len(design.tasks)} tasks, D-eff={design.d_efficiency:.4f})"
+    )
+    console.print(f"  CSV  → {csv_path} ({csv_path.stat().st_size:,} bytes)")
+    console.print(f"  JSON → {json_path} ({json_path.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":
