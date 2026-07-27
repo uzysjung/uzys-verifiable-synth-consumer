@@ -31,6 +31,12 @@ from uzys_synth_consumer.decision.cbc_estimator import (
     optimize_price,
     simulate_market_share,
 )
+from uzys_synth_consumer.decision.cbc_heterogeneous import (
+    CONSUMER_COVARIATE_NAMES,
+    HeterogeneousCBCConfig,
+    extract_covariates,
+    simulate_heterogeneous_cbc_responses,
+)
 from uzys_synth_consumer.decision.cbc_response import (
     CBC_COEF_NAMES,
     RESPONSE_CSV_COLUMNS,
@@ -44,6 +50,10 @@ from uzys_synth_consumer.decision.cbc_response import (
     simulate_cbc_responses,
     write_responses_csv,
     write_responses_json,
+)
+from uzys_synth_consumer.decision.cbc_verification import (
+    VerificationResult,
+    verify_responses,
 )
 from uzys_synth_consumer.decision.concept_card import (
     ConceptCardDepth,
@@ -81,6 +91,7 @@ from uzys_synth_consumer.decision.survey_export import (
 __all__ = [
     "BEHAVIORAL_VAR_NAMES",
     "CBC_COEF_NAMES",
+    "CONSUMER_COVARIATE_NAMES",
     "CSV_COLUMNS",
     "PRICE_LEVELS_KRW",
     "RESPONSE_CSV_COLUMNS",
@@ -104,6 +115,7 @@ __all__ = [
     "DecisionReport",
     "EstimationResult",
     "EvidenceProvenance",
+    "HeterogeneousCBCConfig",
     "OfflineDownload",
     "PriceOptimizationResult",
     "PricePoint",
@@ -112,10 +124,12 @@ __all__ = [
     "ServiceCategory",
     "ServiceConceptCard",
     "ServiceProfile",
+    "VerificationResult",
     "VideoQuality",
     "design_to_csv",
     "design_to_json",
     "encode_behavioral",
+    "extract_covariates",
     "fit_binary_logit",
     "fit_cbc_mnl",
     "generate_cbc_design",
@@ -130,7 +144,9 @@ __all__ = [
     "simulate_adoption",
     "simulate_cbc_responses",
     "simulate_choice_tasks",
+    "simulate_heterogeneous_cbc_responses",
     "simulate_market_share",
+    "verify_responses",
     "write_design_csv",
     "write_design_json",
     "write_responses_csv",
