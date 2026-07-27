@@ -91,6 +91,10 @@ from uzys_synth_consumer.decision.survey_export import (
     write_design_csv,
     write_design_json,
 )
+from uzys_synth_consumer.decision.verify_adoption import (
+    AdoptionVerificationResult,
+    verify_adoption,
+)
 
 __all__ = [
     "BEHAVIORAL_VAR_NAMES",
@@ -100,6 +104,7 @@ __all__ = [
     "PRICE_LEVELS_KRW",
     "RESPONSE_CSV_COLUMNS",
     "AdoptionOutcome",
+    "AdoptionVerificationResult",
     "Ads",
     "BillingCycle",
     "BriefError",
@@ -152,6 +157,7 @@ __all__ = [
     "simulate_choice_tasks",
     "simulate_heterogeneous_cbc_responses",
     "simulate_market_share",
+    "verify_adoption",
     "verify_responses",
     "write_design_csv",
     "write_design_json",

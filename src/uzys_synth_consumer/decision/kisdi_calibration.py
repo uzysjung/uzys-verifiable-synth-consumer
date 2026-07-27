@@ -56,6 +56,7 @@ class CalibratedCoefficients(BaseModel):
 
     intercept: float
     age: float
+    age_squared: float
     log_income: float
     male: float
     pseudo_r_squared: float
@@ -108,15 +109,17 @@ def calibrate_from_kisdi(
     age, income, male, y = age[valid], income[valid], male[valid], y[valid]
     n = len(y)
 
-    X = np.column_stack([np.ones(n), age, np.log(income), male])
+    age_sq = age**2 / 100.0
+    X = np.column_stack([np.ones(n), age, age_sq, np.log(income), male])
     model = sm.Logit(y, X)
     result = model.fit(disp=False, maxiter=200)
 
     return CalibratedCoefficients(
         intercept=float(result.params[0]),
         age=float(result.params[1]),
-        log_income=float(result.params[2]),
-        male=float(result.params[3]),
+        age_squared=float(result.params[2]),
+        log_income=float(result.params[3]),
+        male=float(result.params[4]),
         pseudo_r_squared=float(result.prsquared),
         n_observations=n,
     )

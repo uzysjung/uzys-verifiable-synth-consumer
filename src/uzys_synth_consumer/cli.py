@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 13 subcommands.
+"""CLI entry point — ``uzys`` command with 14 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -13,6 +13,7 @@ Implementation status (Phase D):
 * ``analyze-responses`` — ✅ implemented (conditional logit + WTP)
 * ``market-simulation`` — ✅ implemented (share-of-preference prediction)
 * ``optimize-price`` — ✅ implemented (revenue-maximizing price sweep)
+* ``verify-adoption`` — ✅ implemented (synthetic vs KISDI real adoption)
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from uzys_synth_consumer.decision import (
     CBCDesignConfig,
     CBCResponseSimulatorConfig,
     ServiceProfile,
+    calibrate_from_kisdi,
     fit_cbc_mnl,
     generate_cbc_design,
     load_service_brief,
@@ -43,6 +45,7 @@ from uzys_synth_consumer.decision import (
     run_evaluation,
     simulate_cbc_responses,
     simulate_market_share,
+    verify_adoption,
     write_design_csv,
     write_design_json,
     write_responses_csv,
@@ -1204,6 +1207,81 @@ def optimize_price_cmd(
             f"{pp.share:.1%}",
             f"{pp.revenue:,}",
             bar,
+        )
+
+    console.print(table)
+
+
+@app.command(name="verify-adoption")
+def verify_adoption_cmd(
+    population_path: Annotated[
+        Path,
+        typer.Argument(help="Path to synthetic population CSV (age, gender, income_monthly_krw)"),
+    ],
+    panel_path: Annotated[
+        Path,
+        typer.Option("--kisdi-panel", help="KISDI panel media-usage CSV"),
+    ] = Path("data/raw/kisdi_media_panel/panel_media_usage.csv"),
+    demo_path: Annotated[
+        Path,
+        typer.Option("--kisdi-demo", help="KISDI demographics CSV"),
+    ] = Path("data/raw/kisdi_media_panel/demo_2024.csv"),
+    group_by: Annotated[
+        str,
+        typer.Option("--group-by", help="Group by: age_group or gender"),
+    ] = "age_group",
+) -> None:
+    """Verify synthetic OTT adoption rates against KISDI 2024 real data.
+
+    Calibrates a binary logit from KISDI data, applies it to the synthetic
+    population, and compares adoption rates by demographic group.
+    PASS = synthetic rates within survey sampling error of real rates.
+    """
+    import polars as pl
+
+    for path in [population_path, panel_path, demo_path]:
+        if not path.exists():
+            _fail(f"File not found: {path}")
+            return
+
+    console = Console()
+    console.print("\n[bold cyan]Step 1: Calibrating from KISDI 2024...[/bold cyan]")
+    coeffs = calibrate_from_kisdi(panel_path, demo_path)
+    console.print(
+        f"  intercept={coeffs.intercept:+.3f}  age={coeffs.age:+.3f}  "
+        f"log_income={coeffs.log_income:+.3f}  male={coeffs.male:+.3f}"
+    )
+    console.print(f"  Pseudo R²={coeffs.pseudo_r_squared:.3f}  N={coeffs.n_observations}")
+
+    console.print("\n[bold cyan]Step 2: Loading synthetic population...[/bold cyan]")
+    pop = pl.read_csv(str(population_path))
+    console.print(f"  Population: {pop.height:,} persons")
+
+    console.print("\n[bold cyan]Step 3: Verifying adoption rates...[/bold cyan]")
+    kisdi_cal = pl.read_csv("data/raw/kisdi_media_panel/calibration_2024.csv")
+    result = verify_adoption(pop, coeffs, kisdi_cal, group_column=group_by)
+
+    from rich.table import Table
+
+    verdict_color = "green" if result.passed else "red"
+    console.print(
+        f"\n[bold {verdict_color}]Verdict: {result.verdict}[/bold {verdict_color}]"
+        f"  (MAE={result.overall_mae_pp:.1f}pp, max={result.max_group_error_pp:.1f}pp)"
+    )
+
+    table = Table(title=f"\nAdoption Rates by {group_by}", show_lines=False)
+    table.add_column("Group", style="cyan")
+    table.add_column("Synthetic", justify="right")
+    table.add_column("KISDI Real", justify="right")
+    table.add_column("Error", justify="right")
+
+    for g in result.groups:
+        err_color = "green" if g.error_pp < 3 else "yellow" if g.error_pp < 5 else "red"
+        table.add_row(
+            g.group,
+            f"{g.synthetic_rate:.1%} (n={g.n_synthetic:,})",
+            f"{g.real_rate:.1%} (n={g.n_real:,})",
+            f"[{err_color}]{g.error_pp:.1f}pp[/{err_color}]",
         )
 
     console.print(table)
