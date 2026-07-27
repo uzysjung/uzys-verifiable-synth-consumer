@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 12 subcommands.
+"""CLI entry point — ``uzys`` command with 13 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -12,6 +12,7 @@ Implementation status (Phase D):
 * ``simulate-responses`` — ✅ implemented (synthetic CBC choices from MNL)
 * ``analyze-responses`` — ✅ implemented (conditional logit + WTP)
 * ``market-simulation`` — ✅ implemented (share-of-preference prediction)
+* ``optimize-price`` — ✅ implemented (revenue-maximizing price sweep)
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from uzys_synth_consumer.decision import (
     fit_cbc_mnl,
     generate_cbc_design,
     load_service_brief,
+    optimize_price,
     read_responses_csv,
     render_decision_report,
     run_evaluation,
@@ -1106,6 +1108,103 @@ def market_simulation(
         bar_len = int(share * 40)
         bar = "[green]" + "=" * bar_len + "[/green]" + " " * (40 - bar_len)
         table.add_row(name, f"{share:.1%}", bar)
+
+    console.print(table)
+
+
+@app.command(name="optimize-price")
+def optimize_price_cmd(
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to cbc_design.json"),
+    ],
+    responses_path: Annotated[
+        Path,
+        typer.Argument(help="Path to response CSV"),
+    ],
+    focal_path: Annotated[
+        Path,
+        typer.Argument(help="JSON file defining the focal product (price will be swept)"),
+    ],
+    competitors_path: Annotated[
+        Path | None,
+        typer.Option("--competitors", "-c", help="JSON file defining competitor products"),
+    ] = None,
+    market_size: Annotated[
+        int,
+        typer.Option("--market-size", "-m", help="Total addressable market (customers)"),
+    ] = 1_000_000,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Find the revenue-maximizing price for a product.
+
+    Sweeps the focal product across all 6 price levels (5,500 - 29,900 KRW),
+    computing market share and expected revenue at each point.
+    """
+    for path in [design_path, responses_path, focal_path]:
+        if not path.exists():
+            _fail(f"File not found: {path}")
+            return
+
+    design = CBCDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    response_set = read_responses_csv(responses_path)
+    result = fit_cbc_mnl(design, response_set)
+
+    focal_raw: dict[str, Any] = json.loads(focal_path.read_text(encoding="utf-8"))
+    focal_raw.pop("name", None)
+    focal_product = ServiceProfile(**focal_raw)
+
+    competitors: list[tuple[str, ServiceProfile]] = []
+    if competitors_path and competitors_path.exists():
+        for item in json.loads(competitors_path.read_text(encoding="utf-8")):
+            name = item.pop("name")
+            competitors.append((name, ServiceProfile(**item)))
+
+    opt_result = optimize_price(
+        result, focal_product, competitors, market_size=market_size
+    )
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "optimal_price_krw": opt_result.optimal_price_krw,
+            "optimal_share": opt_result.optimal_share,
+            "optimal_revenue": opt_result.optimal_revenue,
+            "market_size": opt_result.market_size,
+            "ladder": [
+                {"price_krw": p.price_krw, "share": p.share, "revenue": p.revenue}
+                for p in opt_result.ladder
+            ],
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print(
+        f"\n[bold green]Optimal Price: {opt_result.optimal_price_krw:,} KRW[/bold green]"
+        f"  (share={opt_result.optimal_share:.1%}, "
+        f"revenue={opt_result.optimal_revenue:,} KRW)\n"
+    )
+
+    table = Table(title="Price Ladder", show_lines=False)
+    table.add_column("Price (KRW)", justify="right")
+    table.add_column("Share", justify="right")
+    table.add_column("Revenue (KRW)", justify="right")
+    table.add_column("Bar", min_width=30)
+
+    max_rev = max(p.revenue for p in opt_result.ladder)
+    for pp in opt_result.ladder:
+        bar_len = int(pp.revenue / max_rev * 30) if max_rev > 0 else 0
+        is_optimal = pp.price_krw == opt_result.optimal_price_krw
+        prefix = "[bold green]*[/bold green] " if is_optimal else "  "
+        bar = prefix + "[cyan]" + "=" * bar_len + "[/cyan]"
+        table.add_row(
+            f"{pp.price_krw:,}",
+            f"{pp.share:.1%}",
+            f"{pp.revenue:,}",
+            bar,
+        )
 
     console.print(table)
 

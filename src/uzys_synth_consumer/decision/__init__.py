@@ -26,7 +26,9 @@ from uzys_synth_consumer.decision.cbc import (
 )
 from uzys_synth_consumer.decision.cbc_estimator import (
     CBCEstimationResult,
+    PriceOptimizationResult,
     fit_cbc_mnl,
+    optimize_price,
     simulate_market_share,
 )
 from uzys_synth_consumer.decision.cbc_response import (
@@ -103,6 +105,7 @@ __all__ = [
     "EstimationResult",
     "EvidenceProvenance",
     "OfflineDownload",
+    "PriceOptimizationResult",
     "PricePoint",
     "SegmentFilter",
     "ServiceBrief",
@@ -117,6 +120,7 @@ __all__ = [
     "fit_cbc_mnl",
     "generate_cbc_design",
     "load_service_brief",
+    "optimize_price",
     "read_responses_csv",
     "read_responses_json",
     "render_decision_report",

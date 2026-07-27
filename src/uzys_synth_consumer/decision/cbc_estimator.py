@@ -19,6 +19,8 @@ For mixed logit (MXL) with random coefficients, upgrade to biogeme (A9 § B).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from uzys_synth_consumer.decision.cbc import (
@@ -29,7 +31,14 @@ from uzys_synth_consumer.decision.cbc import (
 )
 from uzys_synth_consumer.decision.cbc_response import CBC_COEF_NAMES, CBCResponseSet
 
-__all__ = ["CBCEstimationResult", "fit_cbc_mnl", "simulate_market_share"]
+__all__ = [
+    "CBCEstimationResult",
+    "PriceOptimizationResult",
+    "PricePoint",
+    "fit_cbc_mnl",
+    "optimize_price",
+    "simulate_market_share",
+]
 
 
 class CBCEstimationResult:
@@ -207,3 +216,70 @@ def simulate_market_share(
     shares = exp_u / exp_u.sum()
 
     return {names[i]: float(shares[i]) for i in range(len(names))}
+
+
+@dataclass(frozen=True)
+class PricePoint:
+    """One row in a price-optimization ladder."""
+
+    price_krw: int
+    share: float
+    revenue: int
+
+
+@dataclass(frozen=True)
+class PriceOptimizationResult:
+    """Output of :func:`optimize_price`."""
+
+    ladder: tuple[PricePoint, ...]
+    optimal_price_krw: int
+    optimal_share: float
+    optimal_revenue: int
+    market_size: int
+
+
+def optimize_price(
+    result: CBCEstimationResult,
+    focal_product: ServiceProfile,
+    competitors: list[tuple[str, ServiceProfile]],
+    market_size: int = 1_000_000,
+) -> PriceOptimizationResult:
+    """Find the revenue-maximizing price for a focal product.
+
+    Sweeps across all 6 price levels (5,500 - 29,900 KRW), computing the
+    focal product's market share at each price against the fixed competitor
+    set, then calculates expected total revenue::
+
+        revenue = price_krw * share * market_size
+
+    Args:
+        result: Estimated CBC part-worths (from :func:`fit_cbc_mnl`).
+        focal_product: Product template. Its ``monthly_price_krw`` is
+            overridden with each price level; all other attributes stay fixed.
+        competitors: Fixed competitor set as (name, profile) pairs.
+        market_size: Total addressable market in customers.
+
+    Returns:
+        A :class:`PriceOptimizationResult` with the full price ladder and
+        the revenue-maximizing price point.
+    """
+    ladder: list[PricePoint] = []
+
+    for price in PRICE_LEVELS_KRW:
+        variant = focal_product.model_copy(update={"monthly_price_krw": price})
+        products: list[tuple[str, ServiceProfile]] = [("focal", variant)]
+        products.extend(competitors)
+        shares = simulate_market_share(result, products)
+        focal_share = shares["focal"]
+        revenue = int(price * focal_share * market_size)
+        ladder.append(PricePoint(price_krw=price, share=focal_share, revenue=revenue))
+
+    best = max(ladder, key=lambda p: p.revenue)
+
+    return PriceOptimizationResult(
+        ladder=tuple(ladder),
+        optimal_price_krw=best.price_krw,
+        optimal_share=best.share,
+        optimal_revenue=best.revenue,
+        market_size=market_size,
+    )
