@@ -21,10 +21,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from uzys_synth_consumer.decision.cbc import PRICE_LEVELS_KRW, CBCDesign, _encode_profile
+from uzys_synth_consumer.decision.cbc import (
+    PRICE_LEVELS_KRW,
+    CBCDesign,
+    ServiceProfile,
+    _encode_profile,
+)
 from uzys_synth_consumer.decision.cbc_response import CBC_COEF_NAMES, CBCResponseSet
 
-__all__ = ["CBCEstimationResult", "fit_cbc_mnl"]
+__all__ = ["CBCEstimationResult", "fit_cbc_mnl", "simulate_market_share"]
 
 
 class CBCEstimationResult:
@@ -169,3 +174,36 @@ def fit_cbc_mnl(
         n_choice_situations=len(response_set.responses),
         success=converged,
     )
+
+
+def simulate_market_share(
+    result: CBCEstimationResult,
+    products: list[tuple[str, ServiceProfile]],
+) -> dict[str, float]:
+    """Predict market shares for a set of competing products.
+
+    Uses the estimated part-worths to compute each product's utility,
+    then applies the MNL choice rule::
+
+        share_j = exp(V_j) / sum_k exp(V_k)
+
+    This is the standard share-of-preference simulation used in commercial
+    conjoint software (Sawtooth, Ngene).
+
+    Args:
+        result: Estimated CBC part-worths (from :func:`fit_cbc_mnl`).
+        products: List of (product_name, profile) pairs defining the
+            competitive set.
+
+    Returns:
+        Dict mapping product names to predicted market shares (0-1).
+    """
+    names = [name for name, _ in products]
+    profiles = [profile for _, profile in products]
+
+    x_matrix = np.stack([_encode_profile(p) for p in profiles])
+    utilities = x_matrix @ result.coef
+    exp_u = np.exp(utilities - utilities.max())
+    shares = exp_u / exp_u.sum()
+
+    return {names[i]: float(shares[i]) for i in range(len(names))}

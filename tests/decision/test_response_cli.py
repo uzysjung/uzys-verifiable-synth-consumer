@@ -201,3 +201,147 @@ class TestAnalyzeResponses:
             ],
         )
         assert result.exit_code != 0
+
+
+def _products_json_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    tmp = tmp_path_factory.mktemp("market")
+    path = tmp / "products.json"
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "name": "Premium",
+                    "monthly_price_krw": 19900,
+                    "content_library": "comprehensive",
+                    "ads": "none",
+                    "video_quality": "uhd_4k_hdr",
+                    "concurrent_streams": "two",
+                    "offline_download": "yes",
+                },
+                {
+                    "name": "Budget",
+                    "monthly_price_krw": 9900,
+                    "content_library": "korean_drama_variety",
+                    "ads": "standard",
+                    "video_quality": "fhd",
+                    "concurrent_streams": "one",
+                    "offline_download": "no",
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+class TestMarketSimulation:
+    @pytest.fixture(scope="module")
+    def products_json(
+        self, tmp_path_factory: pytest.TempPathFactory
+    ) -> Path:
+        return _products_json_path(tmp_path_factory)
+
+    def test_market_sim_runs(
+        self,
+        design_json_path: Path,
+        products_json: Path,
+        tmp_path: Path,
+    ) -> None:
+        resp_path = tmp_path / "responses.csv"
+        runner.invoke(
+            app,
+            [
+                "simulate-responses",
+                str(design_json_path),
+                "--output",
+                str(resp_path),
+                "--respondents",
+                "200",
+                "--seed",
+                "42",
+            ],
+        )
+
+        result = runner.invoke(
+            app,
+            [
+                "market-simulation",
+                str(design_json_path),
+                str(resp_path),
+                str(products_json),
+            ],
+        )
+        assert result.exit_code == 0
+        assert "Premium" in result.stdout
+        assert "Budget" in result.stdout
+
+    def test_market_sim_json_output(
+        self,
+        design_json_path: Path,
+        products_json: Path,
+        tmp_path: Path,
+    ) -> None:
+        resp_path = tmp_path / "responses.csv"
+        runner.invoke(
+            app,
+            [
+                "simulate-responses",
+                str(design_json_path),
+                "--output",
+                str(resp_path),
+                "--respondents",
+                "200",
+            ],
+        )
+
+        result = runner.invoke(
+            app,
+            [
+                "market-simulation",
+                str(design_json_path),
+                str(resp_path),
+                str(products_json),
+                "--json",
+            ],
+        )
+        assert result.exit_code == 0
+        shares = json.loads(result.stdout)
+        assert "Premium" in shares
+        assert "Budget" in shares
+        assert abs(sum(shares.values()) - 1.0) < 1e-10
+
+    def test_market_sim_premium_beats_budget(
+        self,
+        design_json_path: Path,
+        products_json: Path,
+        tmp_path: Path,
+    ) -> None:
+        """Premium product (better features) should get higher share."""
+        resp_path = tmp_path / "responses.csv"
+        runner.invoke(
+            app,
+            [
+                "simulate-responses",
+                str(design_json_path),
+                "--output",
+                str(resp_path),
+                "--respondents",
+                "200",
+                "--seed",
+                "42",
+            ],
+        )
+
+        result = runner.invoke(
+            app,
+            [
+                "market-simulation",
+                str(design_json_path),
+                str(resp_path),
+                str(products_json),
+                "--json",
+            ],
+        )
+        shares = json.loads(result.stdout)
+        assert shares["Premium"] > shares["Budget"]

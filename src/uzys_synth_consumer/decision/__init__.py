@@ -24,7 +24,11 @@ from uzys_synth_consumer.decision.cbc import (
     VideoQuality,
     generate_cbc_design,
 )
-from uzys_synth_consumer.decision.cbc_estimator import CBCEstimationResult, fit_cbc_mnl
+from uzys_synth_consumer.decision.cbc_estimator import (
+    CBCEstimationResult,
+    fit_cbc_mnl,
+    simulate_market_share,
+)
 from uzys_synth_consumer.decision.cbc_response import (
     CBC_COEF_NAMES,
     RESPONSE_CSV_COLUMNS,
@@ -122,6 +126,7 @@ __all__ = [
     "simulate_adoption",
     "simulate_cbc_responses",
     "simulate_choice_tasks",
+    "simulate_market_share",
     "write_design_csv",
     "write_design_json",
     "write_responses_csv",

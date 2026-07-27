@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 11 subcommands.
+"""CLI entry point — ``uzys`` command with 12 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -10,7 +10,8 @@ Implementation status (Phase D):
   ``generate-report`` — pending, raise NotImplementedError.
 * ``export-survey`` — ✅ implemented (CBC design → CSV + JSON for fielding)
 * ``simulate-responses`` — ✅ implemented (synthetic CBC choices from MNL)
-* ``analyze-responses`` — ✅ implemented (conditional logit on response CSV)
+* ``analyze-responses`` — ✅ implemented (conditional logit + WTP)
+* ``market-simulation`` — ✅ implemented (share-of-preference prediction)
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from uzys_synth_consumer.decision import (
     CBCDesign,
     CBCDesignConfig,
     CBCResponseSimulatorConfig,
+    ServiceProfile,
     fit_cbc_mnl,
     generate_cbc_design,
     load_service_brief,
@@ -38,6 +40,7 @@ from uzys_synth_consumer.decision import (
     render_decision_report,
     run_evaluation,
     simulate_cbc_responses,
+    simulate_market_share,
     write_design_csv,
     write_design_json,
     write_responses_csv,
@@ -1027,6 +1030,84 @@ def analyze_responses(
             wtp_table.add_row(name, f"{value:+,.0f}")
 
     console.print(wtp_table)
+
+
+@app.command(name="market-simulation")
+def market_simulation(
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to cbc_design.json"),
+    ],
+    responses_path: Annotated[
+        Path,
+        typer.Argument(help="Path to response CSV"),
+    ],
+    products_path: Annotated[
+        Path,
+        typer.Argument(help="JSON file defining competing products"),
+    ],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Predict market shares for competing products.
+
+    Loads a design JSON, response CSV, and products JSON, fits the
+    conditional logit model, then applies the MNL choice rule to predict
+    each product's share of the market.
+
+    Products JSON format::
+
+        [
+          {"name": "Premium", "monthly_price_krw": 19900,
+           "content_library": "comprehensive", "ads": "none",
+           "video_quality": "uhd_4k_hdr", "concurrent_streams": "two",
+           "offline_download": "yes"},
+          ...
+        ]
+    """
+    for path, label in [
+        (design_path, "Design"),
+        (responses_path, "Response"),
+        (products_path, "Products"),
+    ]:
+        if not path.exists():
+            _fail(f"{label} file not found: {path}")
+            return
+
+    design = CBCDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    response_set = read_responses_csv(responses_path)
+    result = fit_cbc_mnl(design, response_set)
+
+    products_raw: list[dict[str, Any]] = json.loads(
+        products_path.read_text(encoding="utf-8")
+    )
+    products: list[tuple[str, ServiceProfile]] = []
+    for item in products_raw:
+        name = item.pop("name")
+        profile = ServiceProfile(**item)
+        products.append((name, profile))
+
+    shares = simulate_market_share(result, products)
+
+    if as_json:
+        typer.echo(json.dumps(shares, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print("\n[bold cyan]Market Simulation Results[/bold cyan]\n")
+
+    table = Table(title="Predicted Market Shares", show_lines=False)
+    table.add_column("Product", style="cyan", no_wrap=True)
+    table.add_column("Share", justify="right")
+    table.add_column("Bar", min_width=20)
+
+    for name, share in sorted(shares.items(), key=lambda x: -x[1]):
+        bar_len = int(share * 40)
+        bar = "[green]" + "=" * bar_len + "[/green]" + " " * (40 - bar_len)
+        table.add_row(name, f"{share:.1%}", bar)
+
+    console.print(table)
 
 
 if __name__ == "__main__":
