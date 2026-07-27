@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from uzys_synth_consumer.decision.cbc import CBCDesign, _encode_profile
+from uzys_synth_consumer.decision.cbc import PRICE_LEVELS_KRW, CBCDesign, _encode_profile
 from uzys_synth_consumer.decision.cbc_response import CBC_COEF_NAMES, CBCResponseSet
 
 __all__ = ["CBCEstimationResult", "fit_cbc_mnl"]
@@ -69,8 +69,33 @@ class CBCEstimationResult:
         return np.sqrt(np.diag(self.cov))
 
     def coef_dict(self) -> dict[str, float]:
-        """Return coefficients as a name→value dict."""
+        """Return coefficients as a name->value dict."""
         return dict(zip(self.coef_names, self.coef.tolist(), strict=True))
+
+    def compute_wtp(self) -> dict[str, float]:
+        """Compute willingness-to-pay (KRW) for each non-price attribute level.
+
+        Estimates a linear price slope from the 6 price-level utilities
+        (reference=5500 -> utility 0, then 5 dummy coefficients), then
+        applies the ratio-of-coefficients method::
+
+            WTP_attribute = -beta_attribute / beta_price_slope
+
+        Returns ``+inf`` for all attributes when the price slope is
+        non-negative (invalid -- price should decrease utility).
+        """
+        price_levels = np.array(PRICE_LEVELS_KRW, dtype=float)
+        price_utils = np.concatenate([[0.0], self.coef[:5]])
+        slope = float(np.polyfit(price_levels, price_utils, 1)[0])
+
+        if slope >= 0:
+            return {name: float("inf") for name in self.coef_names[5:]}
+
+        wtp: dict[str, float] = {}
+        for i, name in enumerate(self.coef_names[5:]):
+            beta = float(self.coef[i + 5])
+            wtp[name] = -beta / slope
+        return wtp
 
 
 def fit_cbc_mnl(

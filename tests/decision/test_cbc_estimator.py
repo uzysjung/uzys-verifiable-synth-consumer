@@ -152,7 +152,7 @@ class TestCoefficientAccuracy:
     TRUE_CONFIG = CBCResponseSimulatorConfig()
 
     def test_strong_coefficients_within_tolerance(self, estimated: object) -> None:
-        """Coefficients with |β| ≥ 0.5 should be recovered within 50%."""
+        """Coefficients with |beta| >= 0.5 should be recovered within 50%."""
         coef = estimated.coef_dict()  # type: ignore[attr-defined]
         true_betas = self.TRUE_CONFIG.to_coefficients()
 
@@ -165,3 +165,49 @@ class TestCoefficientAccuracy:
                     f"{name}: true={true_val:.3f}, est={est_val:.3f}, "
                     f"rel_err={rel_err:.1%}"
                 )
+
+
+# ---------------------------------------------------------------------------
+# WTP computation
+# ---------------------------------------------------------------------------
+
+
+class TestWTP:
+    """Verify WTP (willingness-to-pay) extraction from CBC results."""
+
+    def test_wtp_returns_dict(self, estimated: object) -> None:
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        assert isinstance(wtp, dict)
+        assert len(wtp) == 9  # 14 coefs - 5 price dummies
+
+    def test_wtp_keys_are_non_price(self, estimated: object) -> None:
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        for key in wtp:
+            assert not key.startswith("price_")
+
+    def test_wtp_positive_for_positive_attributes(self, estimated: object) -> None:
+        """Attributes with positive part-worths should have positive WTP."""
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        assert wtp["content_comprehensive"] > 0
+        assert wtp["quality_uhd_4k_hdr"] > 0
+
+    def test_wtp_negative_for_negative_attributes(self, estimated: object) -> None:
+        """Attributes with negative part-worths should have negative WTP."""
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        assert wtp["download_no"] < 0
+        assert wtp["ads_standard"] < 0
+
+    def test_wtp_reasonable_magnitude(self, estimated: object) -> None:
+        """WTP should be in a realistic range (within +/- 50,000 KRW)."""
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        for name, value in wtp.items():
+            assert abs(value) < 50_000, (
+                f"WTP for {name} is {value:,.0f} KRW -- implausibly large"
+            )
+
+    def test_wtp_uhd_more_than_comprehensive_ratio(
+        self, estimated: object
+    ) -> None:
+        """UHD quality (beta=0.7) should have higher WTP than comprehensive (0.5)."""
+        wtp = estimated.compute_wtp()  # type: ignore[attr-defined]
+        assert wtp["quality_uhd_4k_hdr"] > wtp["content_comprehensive"]

@@ -976,6 +976,7 @@ def analyze_responses(
     result = fit_cbc_mnl(design, response_set)
 
     if as_json:
+        wtp = result.compute_wtp()
         payload: dict[str, Any] = {
             "design_id": design.design_id,
             "n_responses": result.n_obs,
@@ -985,6 +986,7 @@ def analyze_responses(
                 zip(result.coef_names, result.coef.tolist(), strict=True)
             ),
             "std_errors": result.std_errors.tolist(),
+            "wtp_krw": wtp,
         }
         typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
         return
@@ -1012,6 +1014,19 @@ def analyze_responses(
         table.add_row(name, f"{est:+.4f}", f"{se[i]:.4f}", sign)
 
     console.print(table)
+
+    wtp = result.compute_wtp()
+    wtp_table = Table(title="\nWillingness-to-Pay (KRW vs reference level)", show_lines=False)
+    wtp_table.add_column("Attribute", style="cyan", no_wrap=True)
+    wtp_table.add_column("WTP (KRW)", justify="right")
+
+    for name, value in wtp.items():
+        if value == float("inf"):
+            wtp_table.add_row(name, "[red]N/A[/red]")
+        else:
+            wtp_table.add_row(name, f"{value:+,.0f}")
+
+    console.print(wtp_table)
 
 
 if __name__ == "__main__":
