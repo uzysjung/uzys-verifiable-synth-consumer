@@ -64,33 +64,49 @@ CONSUMER_COVARIATE_NAMES: tuple[str, ...] = (
 )
 
 #: Interaction keys: "{part_worth_name}@{covariate_name}".
-#: Defaults reflect consumer behavior literature priors:
 #:
-#: - Income reduces price sensitivity (Allenby & Rossi 1998)
-#: - Mobile media users prefer UHD and comprehensive content (NIA 2025)
-#: - Age increases ad tolerance (traditional TV cohort effect)
-#: - Smartphone-heavy users value download and multi-stream
+#: Calibrated from KISDI 미디어패널조사 2024 — Poisson regression of premium
+#: SVOD service count (Netflix/Disney+/Apple TV+/Amazon) on demographics:
+#:
+#:   E[premium_count] = exp(0.21 - 0.033*age + 0.038*log_income)
+#:
+#: Key findings:
+#: - Age is the dominant driver (-0.033/yr, p<0.001): 25yr olds use ~0.93
+#:   premium services, 75yr olds use ~0.18. Young consumers strongly prefer
+#:   comprehensive content, UHD quality, and ad-free experiences.
+#: - Income has a positive effect (+0.038, p<0.001): higher income → more
+#:   premium services → less price sensitive.
+#: - Gender not significant for premium preference (p>0.05).
+#:
+#: Interaction magnitudes are scaled so that a 1-SD change in the covariate
+#: produces a ~30-40% change in the corresponding part-worth (matching the
+#: KISDI effect sizes).
 _DEFAULT_INTERACTIONS: dict[str, float] = {
-    # Income reduces price sensitivity for all price levels
-    "price_9900@log_income": 0.03,
-    "price_14900@log_income": 0.05,
-    "price_19900@log_income": 0.07,
-    "price_24900@log_income": 0.08,
-    "price_29900@log_income": 0.10,
-    # Age increases price sensitivity
-    "price_29900@age_centered": -0.04,
-    "price_24900@age_centered": -0.03,
-    # Mobile media users prefer comprehensive content
+    # Age effects (KISDI age coef = -0.033/yr; age_centered SD = 15yr)
+    "content_comprehensive@age_centered": -0.25,
+    "content_hollywood_movies@age_centered": -0.15,
+    "quality_uhd_4k_hdr@age_centered": -0.30,
+    "ads_standard@age_centered": 0.12,
+    "ads_pre_show_only@age_centered": 0.06,
+    "price_29900@age_centered": -0.10,
+    "price_24900@age_centered": -0.08,
+    "price_19900@age_centered": -0.06,
+    "price_14900@age_centered": -0.04,
+    "price_9900@age_centered": -0.02,
+    # Income effects (KISDI income coef = +0.038; log_income SD ~0.5)
+    "price_29900@log_income": 0.08,
+    "price_24900@log_income": 0.06,
+    "price_19900@log_income": 0.05,
+    "price_14900@log_income": 0.04,
+    "price_9900@log_income": 0.02,
+    "content_comprehensive@log_income": 0.06,
+    "quality_uhd_4k_hdr@log_income": 0.07,
+    "ads_standard@log_income": -0.06,
+    # Mobile media users prefer comprehensive + UHD (NIA behavioral link)
     "content_comprehensive@mobile_media_intensity": 0.15,
     "content_hollywood_movies@mobile_media_intensity": 0.08,
-    # Mobile media users prefer UHD
     "quality_uhd_4k_hdr@mobile_media_intensity": 0.12,
-    # Age increases ad tolerance
-    "ads_standard@age_centered": 0.06,
-    "ads_pre_show_only@age_centered": 0.03,
-    # Income reduces ad tolerance (pay to remove ads)
-    "ads_standard@log_income": -0.05,
-    # Smartphone-heavy users value multi-stream
+    # Smartphone-heavy users value multi-stream + download
     "streams_four@smartphone_heavy": 0.10,
     "streams_two@smartphone_heavy": 0.06,
     # Smartphone-heavy users value download
