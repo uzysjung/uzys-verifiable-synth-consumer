@@ -49,9 +49,17 @@ from uzys_synth_consumer.decision.simulator import (
     simulate_adoption,
     simulate_choice_tasks,
 )
+from uzys_synth_consumer.decision.survey_export import (
+    CSV_COLUMNS,
+    design_to_csv,
+    design_to_json,
+    write_design_csv,
+    write_design_json,
+)
 
 __all__ = [
     "BEHAVIORAL_VAR_NAMES",
+    "CSV_COLUMNS",
     "PRICE_LEVELS_KRW",
     "AdoptionOutcome",
     "Ads",
@@ -77,6 +85,8 @@ __all__ = [
     "ServiceConceptCard",
     "ServiceProfile",
     "VideoQuality",
+    "design_to_csv",
+    "design_to_json",
     "encode_behavioral",
     "fit_binary_logit",
     "generate_cbc_design",
@@ -85,4 +95,6 @@ __all__ = [
     "run_evaluation",
     "simulate_adoption",
     "simulate_choice_tasks",
+    "write_design_csv",
+    "write_design_json",
 ]
