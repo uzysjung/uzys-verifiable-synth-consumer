@@ -2,7 +2,93 @@
 
 > 합성 한국 소비자를 사용해 설문 없이 소비자 행태를 예측하는 도구.
 
-## 설치
+---
+
+## Getting Started (5분 안에 시작하기)
+
+### 1. 설치 (1분)
+
+```sh
+git clone <this-repo>
+cd uzys-verifiable-synth-consumer
+uv sync --all-extras
+```
+
+### 2. 첫 실행 — 비디오 서비스 시장 분석 (3분)
+
+비디오/OTT 카테고리로 CBC 파이프라인 전체를 실행해 봅니다:
+
+```sh
+# Step 1: CBC 실험 설계 생성 (10개 선택 과제)
+uv run uzys generic-survey config/cbc_categories/video.yaml \
+  --output-dir /tmp/demo --tasks 10 --seed 42
+
+# Step 2: 합성 응답 시뮬레이션 (200명 × 10과제 = 2,000 응답)
+uv run uzys generic-simulate config/cbc_categories/video.yaml \
+  /tmp/demo/video_design.json --output /tmp/demo/responses.csv --respondents 200
+
+# Step 3: 소비자 선호도 분석 (WTP 추정)
+uv run uzys generic-analyze config/cbc_categories/video.yaml \
+  /tmp/demo/video_design.json /tmp/demo/responses.csv
+```
+
+결과 예시:
+
+```
+Conditional Logit Results (category=video, n=2000)
+
+  Part-Worth Estimates
+  monthly_fee_krw           -0.0001
+  max_resolution_4k         +0.1879
+  simultaneous_streams_four +0.3471
+  content_library_comprehensive +0.2392
+  ...
+
+  Willingness-to-Pay (vs monthly_fee_krw)
+  simultaneous_streams_four  +3,180 KRW
+  content_library_international +2,506 KRW
+  max_resolution_8k          +2,031 KRW
+```
+
+### 3. 시장 점유율 + 최적 가격 (1분)
+
+경쟁 서비스를 정의하고 시장을 시뮬레이션합니다:
+
+```sh
+# 경쟁 서비스 정의
+cat > /tmp/demo/products.json << 'EOF'
+[
+  {"name": "Premium", "monthly_fee_krw": 22000, "max_resolution": "4k",
+   "simultaneous_streams": "four", "content_library": "comprehensive",
+   "ad_model": "ad_free"},
+  {"name": "Free", "monthly_fee_krw": 0, "max_resolution": "1080p",
+   "simultaneous_streams": "one", "content_library": "korean_only",
+   "ad_model": "ad_supported"}
+]
+EOF
+
+# 시장 점유율 예측
+uv run uzys generic-market config/cbc_categories/video.yaml \
+  /tmp/demo/video_design.json /tmp/demo/responses.csv /tmp/demo/products.json
+```
+
+결과: Premium vs Free 점유율 예측
+
+### 완료!
+
+이것으로 전체 파이프라인을 실행했습니다. 다른 카테고리는 YAML 파일만 바꾸면 됩니다:
+
+```sh
+# 이커머스, 핀테크, SNS, 뱅킹 — 같은 명령어, 다른 YAML
+uv run uzys generic-survey config/cbc_categories/ecommerce.yaml ...
+uv run uzys generic-survey config/cbc_categories/fintech.yaml ...
+```
+
+성능 및 정확도 상세 데이터는 `docs/PERFORMANCE.md`를 참조하세요.
+
+---
+
+## 설치 (상세)
 
 ```sh
 git clone <this-repo>
@@ -197,7 +283,7 @@ uzys generic-analyze config/cbc_categories/productivity.yaml ...
 ```sh
 uv run poe lint        # ruff (E/W/F/I/B/C4/UP/RUF/SIM)
 uv run poe typecheck   # mypy strict
-uv run poe test        # pytest (463 tests)
+uv run poe test        # pytest (466 tests)
 ```
 
 ## 제약 사항
