@@ -1,0 +1,11 @@
+service_name: "HealthTube"
+category: "video"
+category_yaml: "config/cbc_categories/video.yaml"
+price_krw: 17000
+description: "AI 코칭과 웨어러블 연동을 제공하는 구독형 헬스케어 OTT 서비스"
+features:
+  - AI 맞춤 피트니스 코칭
+  - 웨어러블 기기 연동
+  - 4K 화질
+  - 4인 동시 시청
+  - 종합 콘텐츠 라이브러리

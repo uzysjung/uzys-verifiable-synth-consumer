@@ -69,11 +69,12 @@ class AttributeDef(BaseModel):
 class CategoryConfig(BaseModel):
     """Full category definition loaded from YAML."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="allow")
 
     category: str = Field(..., min_length=1)
     description: str = ""
     attributes: list[AttributeDef] = Field(..., min_length=2)
+    prior_betas: dict[str, float] | None = None
 
     @property
     def n_dummy_params(self) -> int:
@@ -159,19 +160,41 @@ def load_category_config(yaml_path: str | Path) -> CategoryConfig:
 
 
 def default_betas(config: CategoryConfig) -> np.ndarray:
-    """Generate reasonable default part-worths for simulation.
+    """Generate domain-informed default part-worths for simulation.
 
-    Price attribute: -0.0001 (small negative).
-    All others: alternating ±0.15 (varied preferences).
+    If the category YAML defines ``prior_betas``, those values are used
+    directly (domain expert priors). Otherwise, domain heuristics produce
+    reasonable defaults.
     """
     names = config.coef_names()
+
+    if config.prior_betas:
+        betas = np.zeros(len(names))
+        price_name = config.price_attr.name if config.price_attr else ""
+        for i, name in enumerate(names):
+            if name in config.prior_betas:
+                betas[i] = config.prior_betas[name]
+            elif name == price_name:
+                betas[i] = -0.0003
+            else:
+                betas[i] = 0.0
+        return betas
+
     betas = np.zeros(len(names))
     price_name = config.price_attr.name if config.price_attr else ""
     for i, name in enumerate(names):
         if name == price_name:
-            betas[i] = -0.0001
+            betas[i] = -0.0003
         else:
-            betas[i] = 0.15 * ((-1) ** i)
+            lowered = name.lower()
+            if any(w in lowered for w in ("ad_", "advertisement", "promotion")):
+                betas[i] = -0.15
+            elif any(w in lowered for w in ("limited", "basic", "free", "none", "low")):
+                betas[i] = -0.10
+            elif any(w in lowered for w in ("premium", "ultra", "pro", "advanced", "high")):
+                betas[i] = +0.15
+            else:
+                betas[i] = 0.15 * ((-1) ** i)
     return betas
 
 
