@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 20 subcommands.
+"""CLI entry point — ``uzys`` command with 21 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -18,6 +18,7 @@ Implementation status (Phase D):
 * ``generic-analyze`` — ✅ implemented (YAML category → conditional logit + WTP)
 * ``generic-market`` — ✅ implemented (YAML category → market share prediction)
 * ``generic-optimize`` — ✅ implemented (YAML category → revenue-maximizing price)
+* ``mxl-estimate`` — ✅ implemented (panel Mixed Logit via biogeme, IIA relaxation)
 """
 
 from __future__ import annotations
@@ -1741,6 +1742,156 @@ def generic_optimize_cmd(
         )
 
     console.print(table)
+
+
+@app.command(name="mxl-estimate")
+def mxl_estimate_cmd(
+    category_yaml: Annotated[
+        Path,
+        typer.Argument(help="Path to category YAML (e.g. config/cbc_categories/ecommerce.yaml)"),
+    ],
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to generic design JSON (from generic-survey)"),
+    ],
+    responses_path: Annotated[
+        Path,
+        typer.Argument(help="Path to response CSV (respondent_id, task_id, chosen_profile_idx)"),
+    ],
+    random_attrs: Annotated[
+        str | None,
+        typer.Option("--random", help="Comma-separated attribute names to treat as random (default: all non-price)"),
+    ] = None,
+    n_draws: Annotated[
+        int,
+        typer.Option("--draws", help="Number of Monte Carlo draws (min 500 for testing, 2000+ for results)"),
+    ] = 2000,
+    seed: Annotated[int, typer.Option("--seed", help="Random seed")] = 42,
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Estimate a panel Mixed Logit (MXL) model via biogeme.
+
+    MXL relaxes the IIA assumption of conditional logit by allowing
+    coefficients to vary randomly across individuals. Requires biogeme 3.3.3+.
+
+    Results are EXPLORATORY_ONLY — derived from synthetic responses, not
+    real survey data.
+    """
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        load_category_config,
+        read_generic_responses_csv,
+    )
+    from uzys_synth_consumer.decision.mxl_estimator import (
+        compute_mxl_wtp,
+        fit_generic_mxl,
+    )
+
+    if not category_yaml.exists():
+        _fail(f"Category file not found: {category_yaml}")
+        return
+    if not design_path.exists():
+        _fail(f"Design file not found: {design_path}")
+        return
+    if not responses_path.exists():
+        _fail(f"Response file not found: {responses_path}")
+        return
+
+    config = load_category_config(category_yaml)
+    design = GenericDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    responses = read_generic_responses_csv(responses_path)
+
+    random_list = random_attrs.split(",") if random_attrs else None
+    random_list = [r.strip() for r in random_list] if random_list else None
+
+    console = Console()
+    console.print(
+        f"\n[bold cyan]Estimating MXL[/bold cyan] "
+        f"(category={config.category}, draws={n_draws}, "
+        f"respondents~{len({r[0] for r in responses})})..."
+    )
+
+    result = fit_generic_mxl(
+        design,
+        config,
+        responses,
+        random_attributes=random_list,
+        n_draws=n_draws,
+        seed=seed,
+    )
+
+    wtp = compute_mxl_wtp(result, config)
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "category": config.category,
+            "model": "mixed_logit",
+            "converged": result.converged,
+            "n_draws": result.n_draws,
+            "n_individuals": result.n_individuals,
+            "n_observations": result.n_obs,
+            "log_likelihood": result.log_likelihood,
+            "null_log_likelihood": result.null_log_likelihood,
+            "mcfadden_r2": result.mcfadden_r2,
+            "random_attributes": sorted(result.random_coef_names),
+            "coefficients": result.coef_dict(),
+            "std_errors": result.std_errors.tolist(),
+            "random_stds": result.random_std_dict(),
+            "wtp": wtp,
+            "exploratory_only": True,
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    status = "[green]converged[/green]" if result.converged else "[red]NOT converged[/red]"
+    r2_str = f"{result.mcfadden_r2:.4f}" if result.mcfadden_r2 is not None else "N/A"
+    console.print(f"\n  Status: {status}")
+    console.print(f"  Log-likelihood: {result.log_likelihood:.2f}")
+    console.print(f"  McFadden R²:    {r2_str}")
+    console.print(f"  Draws: {result.n_draws}, Individuals: {result.n_individuals}\n")
+
+    from rich.table import Table
+
+    table = Table(title="MXL Parameter Estimates", show_lines=False)
+    table.add_column("Parameter", style="cyan", no_wrap=True)
+    table.add_column("Value", justify="right")
+    table.add_column("Std. Err", justify="right")
+    table.add_column("Type", justify="center")
+
+    for i, name in enumerate(result.all_param_names):
+        val = float(result.all_param_values[i])
+        se = float(result.all_param_stds[i])
+        is_std = name.endswith("_s") and name[2:-2] in result.random_coef_names
+        if is_std:
+            ptype = "[yellow]sigma (random)[/yellow]"
+        elif name.startswith("b_") and name[2:] in result.random_coef_names:
+            ptype = "[yellow]mu (random)[/yellow]"
+        else:
+            ptype = "fixed"
+        table.add_row(name, f"{val:+.4f}", f"{se:.4f}", ptype)
+
+    console.print(table)
+
+    if wtp:
+        price_attr = config.price_attr
+        unit = price_attr.name if price_attr else "?"
+        wtp_table = Table(title=f"\nWillingness-to-Pay (mean, vs {unit})", show_lines=False)
+        wtp_table.add_column("Attribute", style="cyan", no_wrap=True)
+        wtp_table.add_column("WTP", justify="right")
+        wtp_table.add_column("Random?", justify="center")
+
+        for name, value in wtp.items():
+            rand = "[yellow]yes[/yellow]" if name in result.random_coef_names else "no"
+            if value == float("inf"):
+                wtp_table.add_row(name, "[red]N/A[/red]", rand)
+            else:
+                wtp_table.add_row(name, f"{value:+,.2f}", rand)
+
+        console.print(wtp_table)
+
+    console.print(
+        "\n[dim]⚠ EXPLORATORY_ONLY — synthetic data, not validated against real survey.[/dim]\n"
+    )
 
 
 if __name__ == "__main__":

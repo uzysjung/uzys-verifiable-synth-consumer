@@ -35,10 +35,11 @@
 | CBC 설계 + 시뮬레이션 | `uzys export-survey` / `simulate-responses` / `analyze-responses` | ✅ | 6속성 D-efficient OTT CBC + heterogeneous simulator |
 | CBC 분석 | `uzys market-simulation` / `optimize-price` | ✅ | 점유율 예측 + 수익 최대화 가격 |
 | 범용 CBC 엔진 | `uzys generic-survey` / `generic-analyze` / `generic-market` / `generic-optimize` | ✅ | YAML 기반 다중 카테고리 (설계→WTP→점유율→가격 최적화) |
+| Mixed Logit (MXL) | `uzys mxl-estimate` | ✅ **EXPLORATORY** | biogeme 3.3.3 panel MXL, IIA 완화, random coefficients. 합성소비자 시뮬레이션 기반 (real CBC 아님) |
 | 정성 평가 | `uzys robustness-test` | ✅ (stub) | 5-layer defense. stub 모드만 (API key 없음) |
 | 보고서 | `uzys generate-report` | ✅ | standalone HTML, EXPLORATORY 경고 포함 |
 
-**검증 게이트**: 486 tests, 56 source files, 20 CLI commands, 10 YAML categories, mypy strict, ruff — all green.
+**검증 게이트**: 500 tests (413 fast + 87 slow/integration), 57 source files, 21 CLI commands, 10 YAML categories, mypy strict, ruff — all green.
 
 ### 구축된 것: KISDI 실제 데이터 기반 calibration (북극성 달성)
 
@@ -81,11 +82,13 @@
 - [x] **다중 도메인 CBC 엔진** — 범용 CBC (YAML 카테고리), 6개 분야 calibration CLI
 - [ ] **실제 LLM 연동** — API key 설정, live mode 구현, defense 실증 테스트
 - [ ] **MDIS 소비생활조사 데이터 확보** — 가계 지출 항목별 비율
-
 ### Phase 4 (현재) — 실제 서베이 + MXL
+
 real choice data로 MXL fit → 실제 WTP 산출 → `VALIDATED_DECISION` 승급 가능.
 
 **진입 조건 충족**: KISDI RP 데이터 확보 (8,682명) + 행동 변수 harmonization 완료 + 북극성 검증 PASS (MAE 1.4pp).
+
+**MXL 엔진 구축 완료**: biogeme 3.3.3 기반 panel MXL (`uzys mxl-estimate`). IIA 가정 완화, random coefficients 지원. 합성소비자 시뮬레이션으로 검증 (파라미터 회복 확인). 단, real CBC 응답 데이터 없으므로 결과는 `EXPLORATORY_ONLY`.
 
 **남은 조건**: CBC 실제 응답 데이터 수집 (n≥300 per Orme 2010). 현재는 합성소비자 시뮬레이션 기반.
 

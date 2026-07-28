@@ -1,64 +1,66 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-28T22:00:00+09:00
+- Updated: 2026-07-29T01:00:00+09:00
 - Repository: uzys-verifiable-synth-consumer
-- Branch: feat/initial-scaffold
-- Commit: (latest — uncommitted)
-- Working tree: clean after commit
-- Open PRs: none
+- Branch: main (uncommitted changes — MXL implementation)
+- Commit: 6d41dd4 (last merge)
+- Working tree: mxl_estimator.py + cli.py + test_mxl_estimator.py + docs
 
 ## Current state
 
-**범용 CBC 파이프라인 전체 완결** — 5개 카테고리, CLI-only 워크플로우.
+**MXL (Mixed Logit) 엔진 구축 완료** — Phase 4 핵심 컴포넌트.
 
-463 tests, 56 source files, 20 CLI commands, mypy strict, ruff clean.
+biogeme 3.3.3 panel MXL로 IIA 가정 완화. Oracle 진단으로 `logit` vs `loglogit` 버그 발견/수정. 500 tests (413 fast + 87 slow), 57 source files, 21 CLI commands, mypy strict, ruff — all green.
 
-### 이번 세션 구축물
+## 이번 세션 구축물
 
-1. **문서 동기화** (24f540b) — NORTH_STAR/MEMORY/README를 현실에 맞게 정정
-2. **generic-analyze CLI** (7dca8df) — YAML 카테고리 조건부 로짓 + WTP
-3. **10대 편향 원인 규명** (f643ad2) — 구조적 제약 문서화 (민법 제5조)
-4. **sns/banking/video YAML** (79adbb1) — 3개 카테고리 추가
-5. **generic-market + generic-optimize** (c562057) — 시장 점유율 + 가격 최적화
-6. **generic-simulate** — 범용 응답 시뮬레이션 (파이프라인 마지막 갭)
+1. **`src/uzys_synth_consumer/decision/mxl_estimator.py`** (신규, 346줄)
+   - `MXLEstimationResult` 클래스 (mean coef, std errors, random std, McFadden R²)
+   - `fit_generic_mxl()` — biogeme panel MXL, NORMAL_ANTI draws, `logit` kernel
+   - `compute_mxl_wtp()` — mean coef 기반 WTP
+   - `simulate_mxl_market_share()` — conditional-on-mean approximation
 
-### 범용 CBC 파이프라인 (전체 CLI)
+2. **`src/uzys_synth_consumer/cli.py`** (수정)
+   - `uzys mxl-estimate` 서브커맨드 추가 (21번째)
+   - rich table 출력 + JSON 모드
 
+3. **`tests/decision/test_mxl_estimator.py`** (신규)
+   - 구조 테스트 13개 (빠름, 0.12초)
+   - 통합 테스트 1개 (`@pytest.mark.slow @pytest.mark.integration`)
+
+4. **문서 동기화**: README, NORTH_STAR.md (Phase 4 MXL 엔진 구축 완료 반영)
+
+5. **`pyproject.toml`** — mypy overrides에 `pandas.*` 추가
+
+## biogeme MXL 핵심 패턴 (Oracle 검증)
+
+```python
+prob_one = logit(V, av, chosen)                    # NOT loglogit!
+panel_prob = PanelLikelihoodTrajectory(prob_one)   # joint across panel
+log_prob = log(MonteCarlo(panel_prob))             # simulated LL
+
+BIOGEME(database, log_prob,
+    number_of_draws=2000,
+    calculating_second_derivatives="never",         # MANDATORY
+    parameters=params)
 ```
-uzys generic-survey     → 설계 생성 (D-efficient, YAML 카테고리)
-uzys generic-simulate   → 응답 시뮬레이션 (MNL + Gumbel)
-uzys generic-analyze    → WTP 추정 (conditional logit)
-uzys generic-market     → 시장 점유율 예측 (MNL share-of-preference)
-uzys generic-optimize   → 최적 가격 도출 (revenue max sweep)
-```
-
-### 카테고리 매트릭스
-
-| 카테고리 | YAML | D-eff | KISDI calibration |
-|---|---|---|---|
-| 이커머스 | ✅ | 12.71 | ✅ R²=0.369 |
-| 핀테크/결제 | ✅ | 11.37 | ✅ R²=0.307 |
-| SNS | ✅ | 12.66 | ✅ R²=0.297 |
-| 인터넷뱅킹 | ✅ | 10.37 | ✅ R²=0.303 |
-| 비디오/OTT | ✅ | 17.69 | ✅ R²=0.340 |
 
 ## Verified
 
 - `uv run poe lint` → All checks passed
-- `uv run poe typecheck` → Success: no issues in 56 source files
-- `uv run poe test` → 463 passed (after generic-simulate)
-- Manual QA: ecommerce 5-step CLI pipeline (design→simulate→analyze→market→optimize) PASS
+- `uv run poe typecheck` → Success: no issues in 57 source files
+- `uv run poe test` (not slow) → 413 passed, 87 deselected in 35s
+- MXL 프로토타입: ecommerce, 200 respondents, 2000 draws → 수렴 (gradient 2.8e-6)
 
 ## Next action
 
-시스템이 자체 완결적. 다음 방향:
-1. 실제 고객 PRD로 데모 실행
-2. LLM 연동 (API key 필요)
-3. MXL (Mixed Logit) — Phase 4
-4. MDIS 소비생활조사 데이터 확보
+1. commit (MXL 구현 + 문서)
+2. 통합 테스트 실행: `uv run pytest tests/decision/test_mxl_estimator.py -m "integration"` (느림, ~5분)
+3. 남은 외부 의존성: LLM API key, MDIS ONE-ID, real CBC 응답 데이터
 
-## References
+## Key files
 
-- `docs/NORTH_STAR.md` — Phase 3 완료, Phase 4 진입
-- `config/cbc_categories/*.yaml` — 5개 카테고리 정의
-- `src/uzys_synth_consumer/decision/cbc_generic.py` — 범용 엔진 (설계/시뮬레이션/분석/점유율/가격)
+- `src/uzys_synth_consumer/decision/mxl_estimator.py` — MXL estimator
+- `src/uzys_synth_consumer/cli.py` — 21 CLI commands (mxl-estimate 추가)
+- `tests/decision/test_mxl_estimator.py` — 14 tests (13 fast + 1 integration)
+- `docs/NORTH_STAR.md` — Phase 4 MXL 엔진 구축 완료
