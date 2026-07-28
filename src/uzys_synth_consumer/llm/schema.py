@@ -59,7 +59,7 @@ class TrialIntent(StrEnum):
 _KOREAN_DIGITS = "일이삼사오육칠팔구"
 _KOREAN_POWERS = "십백천만억조"
 _KR_NUM_SEQ = rf"(?:[{_KOREAN_DIGITS}]*[{_KOREAN_POWERS}][{_KOREAN_DIGITS}]*)+"
-_KR_FRACTION_NUMERATOR = rf"(?:\d+|[{_KOREAN_DIGITS}]{{2,}}|{_KR_NUM_SEQ})"
+_KR_FRACTION_NUMERATOR = rf"(?:\d+|[{_KOREAN_DIGITS}]+|{_KR_NUM_SEQ})"
 _KR_FRACTION_DENOMINATOR = rf"(?:\d+|[{_KOREAN_DIGITS}{_KOREAN_POWERS}]+)"
 
 _STATISTICAL_NOTATION_PATTERN = re.compile(
@@ -93,7 +93,8 @@ NUMERIC_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "percentage",
         re.compile(
-            r"\d[\d,.]*\s*(%|퍼센트|percent|프로|퍼센트는)",
+            r"\d[\d,.]*\s*(?:%|퍼센트|percent|프로|퍼센트는)|"
+            rf"{_KR_NUM_SEQ}\s*(?:퍼센트|프로|프로는)",
             re.IGNORECASE,
         ),
     ),

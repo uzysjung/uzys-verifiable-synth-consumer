@@ -61,6 +61,10 @@ def test_response_rejects_extra_fields() -> None:
         ("10명의 사용자", "count_with_unit"),
         ("2배 더 비싸다", "multiplier"),
         ("approximately 3000 people", "approximated_number"),
+        # F2: Korean number word bypasses (persona review)
+        ("오십프로의 사용자가 구독", "percentage"),
+        ("백퍼센트 확신한다", "percentage"),
+        ("삼분의일이 동의한다", "korean_fraction"),
     ],
 )
 def test_numeric_leak_rejected(leak_text: str, leak_class: str) -> None:

@@ -38,7 +38,7 @@
 | 정성 평가 | `uzys robustness-test` | ✅ (stub) | 5-layer defense. stub 모드만 (API key 없음) |
 | 보고서 | `uzys generate-report` | ✅ | standalone HTML, EXPLORATORY 경고 포함 |
 
-**검증 게이트**: 463 tests, 56 source files, 20 CLI commands, mypy strict, ruff — all green.
+**검증 게이트**: 466 tests, 56 source files, 20 CLI commands, mypy strict, ruff — all green.
 
 ### 구축된 것: KISDI 실제 데이터 기반 calibration (북극성 달성)
 
@@ -99,7 +99,7 @@ OTT를 넘어 SVOD/AVOD/TVOD/productivity/commerce 등 다중 카테고리. 자�
 1. **CBC WTP를 "한국 소비자의 실제 WTP"로 표현** — 채택률(adopt)은 KISDI 실제 데이터로 검증되었으나(MAE 1.4pp), CBC WTP는 합성소비자 시뮬레이션에서 도출된 것. `EXPLORATORY_ONLY` 경고 유지.
 2. **"합성 소비자로 서베이를 대체할 수 있다"고 선언** — CBC 실제 응답 데이터(n≥300) 미수집. 채택률 예측은 검증되었으나 선택/WTP 예측은 미검증.
 3. **`VALIDATED_DECISION` 태그 부여** — adoption prediction은 `VALIDATED` 가능하나, choice/WTP는 real CBC 데이터 없이 `EXPLORATORY_ONLY`.
-4. **5-layer defense가 "완벽하다"고 가정** — 페르소나 리뷰에서 한국어 숫자어(오만원, 백명) 우회가 발견됨. 수정 전까지 defense는 불완전.
+4. **5-layer defense가 "완벽하다"고 가정** — 한국어 숫자어(오십프로, 백퍼센트, 삼분의일) 우회는 수정됨. 단, 새로운 우회 패턴 발견 시 지속 보완 필요.
 
 ### 구조적 한계 (데이터/법률, 모델 문제 아님)
 
@@ -116,7 +116,7 @@ OTT를 넘어 SVOD/AVOD/TVOD/productivity/commerce 등 다중 카테고리. 자�
 | 질문 | 답이 "아니오"이면 |
 |---|---|
 | 이 작업이 Phase 3 체크리스트 항목인가? | 우선순위 재검토 |
-| 이 작업이 "뼈대 강화"인가, "살 붙이기"인가? | 뼈대가 이미 428 tests green이면 살 우선 |
+| 이 작업이 "뼈대 강화"인가, "살 붙이기"인가? | 뼈대가 이미 463 tests green이면 살 우선 |
 | 이 작업의 결과물이 `EXPLORATORY_ONLY`를 벗어나는가? | real data 없이는 불가 — 선언하지 마라 |
 | 이 작업이 LLM에게 숫자를 만들게 하는가? | 절대 안 됨 — 5-layer defense 위반 |
 

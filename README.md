@@ -88,7 +88,7 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **463 tests passing**, 56 source files, mypy strict.
+Current baseline: **466 tests passing**, 56 source files, mypy strict.
 
 ## Architecture
 
