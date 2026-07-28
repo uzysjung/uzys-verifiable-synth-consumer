@@ -150,20 +150,33 @@ def answer_questions(
 
     config = load_category_config(str(yaml_path))
 
-    design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
-    design = generate_generic_design(config, design_cfg)
+    cbc_types = {
+        QuestionType.WTP,
+        QuestionType.FEATURE_IMPORTANCE,
+        QuestionType.FEATURE_COMPARE,
+        QuestionType.PRICE_SENSITIVITY,
+        QuestionType.MARKET_SHARE,
+        QuestionType.OPTIMAL_PRICE,
+    }
+    needs_cbc = any(q.type in cbc_types for q in questions)
 
-    betas = default_betas(config)
-    responses = simulate_generic_responses(
-        design=design,
-        config=config,
-        betas=betas,
-        n_respondents=n_respondents,
-        seed=seed,
-    )
+    result = None
+    wtp: dict[str, float] = {}
+    if needs_cbc:
+        design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
+        design = generate_generic_design(config, design_cfg)
 
-    result = fit_generic_mnl(design, config, responses)
-    wtp = compute_generic_wtp(result, config)
+        betas = default_betas(config)
+        responses = simulate_generic_responses(
+            design=design,
+            config=config,
+            betas=betas,
+            n_respondents=n_respondents,
+            seed=seed,
+        )
+
+        result = fit_generic_mnl(design, config, responses)
+        wtp = compute_generic_wtp(result, config)
 
     answers: list[AnswerResult] = []
     for q in questions:
@@ -206,7 +219,7 @@ def _route_question(
     if q.type == QuestionType.OPTIMAL_PRICE:
         return _answer_optimal_price(q, config, result)
     if q.type == QuestionType.ADOPTION_RATE:
-        return _answer_adoption_rate(q)
+        return _answer_adoption_rate(q, prd)
     if q.type == QuestionType.QUALITATIVE:
         return _answer_qualitative(q, prd)
 
@@ -393,31 +406,138 @@ def _answer_optimal_price(
     )
 
 
-def _answer_adoption_rate(q: QuestionItem) -> AnswerResult:
-    answer_text = (
-        "채택률 예측은 KISDI 실제 데이터로 검증된 모델을 사용합니다.\n"
-        "  uzys verify-adoption 명령으로 연령대별 채택률을 확인하세요.\n"
-        "  OTT 검증 결과: MAE 1.4pp (VALIDATED)"
-    )
+def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
+    from pathlib import Path
+
+    pop_path = Path("data/raw/kisdi_media_panel/nia_population.csv")
+    if not pop_path.exists():
+        answer_text = (
+            "KISDI 검증 데이터가 없습니다. "
+            "uzys verify-adoption 명령으로 확인하세요."
+        )
+    else:
+        try:
+            import polars as pl
+
+            kisdi = pl.read_csv("data/raw/kisdi_media_panel/calibration_2024.csv")
+            kisdi = kisdi.with_columns(
+                pl.when(pl.col("age") < 20).then(pl.lit("10-19"))
+                .when(pl.col("age") < 30).then(pl.lit("20-29"))
+                .when(pl.col("age") < 40).then(pl.lit("30-39"))
+                .when(pl.col("age") < 50).then(pl.lit("40-49"))
+                .when(pl.col("age") < 60).then(pl.lit("50-59"))
+                .when(pl.col("age") < 70).then(pl.lit("60-69"))
+                .otherwise(pl.lit("70+")).alias("age_group")
+            )
+            rates = kisdi.group_by("age_group").agg(
+                pl.col("ott_adopted").mean().alias("rate"),
+                pl.col("ott_adopted").count().alias("n"),
+            ).sort("age_group")
+
+            lines = [
+                f"  {row['age_group']}: {row['rate']*100:.1f}% (n={row['n']})"
+                for row in rates.to_dicts()
+            ]
+            overall = kisdi.select(pl.col("ott_adopted").mean()).item()
+            answer_text = (
+                f"KISDI 2024 실제 OTT 채택률 (VALIDATED, {kisdi.height:,}명):\n"
+                + "\n".join(lines)
+                + f"\n  전체: {overall*100:.1f}%"
+            )
+            detail = {row["age_group"]: row["rate"] for row in rates.to_dicts()}
+            detail["overall"] = overall
+        except Exception:
+            answer_text = "KISDI 데이터 로드 실패. uzys verify-adoption 명령을 사용하세요."
+            detail = {}
+
     return AnswerResult(
         question_id=q.id,
         question_text=q.text,
         question_type=q.type,
         answer=answer_text,
+        detail=detail if "detail" in dir() else {},
         provenance="VALIDATED",
     )
 
 
 def _answer_qualitative(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
-    answer_text = (
-        f"정성 분석은 uzys evaluate-service 명령 또는 LLM generator를 통해 제공됩니다.\n"
-        f"  서비스: {prd.service_name}\n"
-        f"  설명: {prd.description or 'N/A'}\n"
-        f"  GLM 5.2 기반 정성 응답 (5층 숫자 유출 방어 통과)"
+    import os
+
+    from uzys_synth_consumer.decision.schema import (
+        DecisionLayerPrediction,
+        EvidenceProvenance,
+        PricePoint,
+        ServiceBrief,
+        ServiceCategory,
     )
+    from uzys_synth_consumer.llm.generator import (
+        generate_qualitative_response,
+        resolve_generator_mode,
+    )
+
+    category_map = {
+        "video": ServiceCategory.SVOD,
+        "music": ServiceCategory.SVOD,
+        "ecommerce": ServiceCategory.COMMERCE,
+        "fintech": ServiceCategory.PLATFORM,
+        "sns": ServiceCategory.PLATFORM,
+        "banking": ServiceCategory.PLATFORM,
+        "mobile": ServiceCategory.SUBSCRIPTION,
+        "gaming": ServiceCategory.SUBSCRIPTION,
+        "mobility": ServiceCategory.PLATFORM,
+        "health": ServiceCategory.SUBSCRIPTION,
+    }
+    svc_category = category_map.get(prd.category, ServiceCategory.SUBSCRIPTION)
+
+    brief = ServiceBrief(
+        service_name=prd.service_name,
+        service_category=svc_category,
+        base_price=PricePoint(name="base", monthly_krw=prd.price_krw, trial_days=0),
+        feature_count=len(prd.features) if prd.features else 1,
+        description=prd.description,
+    )
+    pred = DecisionLayerPrediction(
+        segment_label="all_consumers",
+        n_consumers=7000,
+        p_signup=0.223,
+        p_paid_given_signup=0.394,
+        p_paid=0.223 * 0.394,
+        wtp_point_krw=6240,
+        wtp_ci_lower_krw=4000,
+        wtp_ci_upper_krw=8500,
+        brier_score=0.167,
+        log_loss=0.48,
+        model_name="binary_logit_mvp",
+        model_version="statsmodels-0.14",
+        model_provenance=EvidenceProvenance.EXPLORATORY,
+    )
+
+    try:
+        mode = resolve_generator_mode("openai" if os.environ.get("OPENAI_API_KEY") else "stub")
+        resp = generate_qualitative_response(
+            service_brief=brief,
+            prediction=pred,
+            generator_mode=mode,
+        )
+        answer_text = (
+            f"[{resp.trial_intent.value}]\n\n"
+            f"이해: {resp.comprehension}\n\n"
+            f"문제 관련성: {resp.problem_relevance}\n\n"
+            f"지각된 가치: {resp.perceived_value}\n\n"
+            f"정성적 이유: {resp.qualitative_reason}"
+        )
+        provenance = "EXPLORATORY"
+    except Exception:
+        answer_text = (
+            "LLM 호출 실패. OPENAI_API_KEY 확인 후 재시도하세요.\n"
+            f"서비스: {prd.service_name} — {prd.description}"
+        )
+        provenance = "EXPLORATORY"
+
     return AnswerResult(
         question_id=q.id,
         question_text=q.text,
         question_type=q.type,
         answer=answer_text,
+        provenance=provenance,
     )

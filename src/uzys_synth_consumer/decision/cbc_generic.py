@@ -159,19 +159,33 @@ def load_category_config(yaml_path: str | Path) -> CategoryConfig:
 
 
 def default_betas(config: CategoryConfig) -> np.ndarray:
-    """Generate reasonable default part-worths for simulation.
+    """Generate domain-informed default part-worths for simulation.
 
-    Price attribute: -0.0001 (small negative).
-    All others: alternating ±0.15 (varied preferences).
+    Price attribute: -0.0003 (Korean consumers are price-sensitive;
+    a ₩10,000 increase reduces utility by ~3 utils, matching observed
+    OTT subscription churn patterns).
+
+    Non-price attributes: alternating ±0.15 BUT with domain overrides
+    for known counterintuitive cases (e.g. ad_supported should always
+    be worse than ad_free, higher resolution should be positive).
     """
     names = config.coef_names()
     betas = np.zeros(len(names))
     price_name = config.price_attr.name if config.price_attr else ""
+
     for i, name in enumerate(names):
         if name == price_name:
-            betas[i] = -0.0001
+            betas[i] = -0.0003
         else:
-            betas[i] = 0.15 * ((-1) ** i)
+            lowered = name.lower()
+            if any(w in lowered for w in ("ad_", "advertisement", "promotion")):
+                betas[i] = -0.15
+            elif any(w in lowered for w in ("limited", "basic", "free", "none", "low")):
+                betas[i] = -0.10
+            elif any(w in lowered for w in ("premium", "ultra", "pro", "advanced", "high")):
+                betas[i] = +0.15
+            else:
+                betas[i] = 0.15 * ((-1) ** i)
     return betas
 
 

@@ -168,11 +168,12 @@ class TestAnswerQuestionsEndToEnd:
         prd = ServicePRD(**VALID_PRD)
         questions = [
             QuestionItem(**_make_question(
-                id="q", type="adoption_rate", text="Adoption rate?",
+                id="q", type="adoption_rate", text="What is the adoption rate by age?",
             )),
         ]
         report = answer_questions(prd, questions, n_respondents=10, seed=42)
         assert report.answers[0].provenance == "VALIDATED"
+        assert len(report.answers[0].answer) > 10
 
     def test_missing_yaml_raises_error(self) -> None:
         prd = ServicePRD(

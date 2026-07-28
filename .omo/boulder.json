@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "active_work_id": "cbc-concept-card-9b14dd67",
+  "works": {
+    "cbc-concept-card-9b14dd67": {
+      "work_id": "cbc-concept-card-9b14dd67",
+      "active_plan": "/Users/uzysjung/Documents/Development/uzys-verifiable-synth-consumer/.omo/plans/cbc-concept-card.md",
+      "plan_name": "cbc-concept-card",
+      "status": "completed",
+      "started_at": "2026-07-24T02:58:21.321Z",
+      "updated_at": "2026-07-24T05:48:44.367Z",
+      "completed_at": "2026-07-24T04:30:00.000Z",
+      "worktree_path": null,
+      "session_ids": [
+        "opencode:ses_07881d38bffeM9WkhfsW4kLD6m"
+      ],
+      "session_origins": {
+        "opencode:ses_07881d38bffeM9WkhfsW4kLD6m": "direct"
+      },
+      "agent": "atlas",
+      "task_sessions": {},
+      "ended_at": "2026-07-24T05:48:44.367Z",
+      "elapsed_ms": 10223046
+    }
+  },
+  "active_plan": "/Users/uzysjung/Documents/Development/uzys-verifiable-synth-consumer/.omo/plans/cbc-concept-card.md",
+  "started_at": "2026-07-24T02:58:21.321Z",
+  "status": "completed",
+  "updated_at": "2026-07-24T05:48:44.367Z",
+  "session_ids": [
+    "opencode:ses_07881d38bffeM9WkhfsW4kLD6m"
+  ],
+  "session_origins": {
+    "opencode:ses_07881d38bffeM9WkhfsW4kLD6m": "direct"
+  },
+  "plan_name": "cbc-concept-card",
+  "task_sessions": {},
+  "agent": "atlas",
+  "ended_at": "2026-07-24T05:48:44.367Z",
+  "elapsed_ms": 10223046,
+  "worktree_path": null
+}
