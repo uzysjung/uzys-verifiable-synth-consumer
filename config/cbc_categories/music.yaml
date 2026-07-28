@@ -1,0 +1,24 @@
+category: music
+description: "음악 스트리밍 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 7900, 13900]
+    type: numeric
+    is_price: true
+
+  - name: audio_quality
+    levels: [mp3_320, lossless_cd, hi_res]
+    type: categorical
+
+  - name: library_size
+    levels: [domestic_only, asian_pop, global]
+    type: categorical
+
+  - name: offline_mode
+    levels: [none, downloads, unlimited]
+    type: categorical
+
+  - name: recommendation
+    levels: [basic, personalized, ai_curated]
+    type: categorical

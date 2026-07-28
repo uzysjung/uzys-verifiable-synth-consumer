@@ -295,6 +295,11 @@ class TestWTP:
         (Path("config/cbc_categories/sns.yaml"), "sns"),
         (Path("config/cbc_categories/banking.yaml"), "banking"),
         (Path("config/cbc_categories/video.yaml"), "video"),
+        (Path("config/cbc_categories/mobile.yaml"), "mobile"),
+        (Path("config/cbc_categories/music.yaml"), "music"),
+        (Path("config/cbc_categories/gaming.yaml"), "gaming"),
+        (Path("config/cbc_categories/mobility.yaml"), "mobility"),
+        (Path("config/cbc_categories/health.yaml"), "health"),
     ],
 )
 class TestCategoryYAML:
@@ -325,7 +330,8 @@ class TestCategoryYAML:
         )
         n_params = cfg.n_dummy_params
         betas = np.zeros(n_params)
-        betas[0] = -0.0001  # price negative
+        max_price = max(float(lv) for lv in cfg.price_attr.levels) if cfg.price_attr else 10000.0
+        betas[0] = -1.0 / max_price
         for i in range(1, n_params):
             betas[i] = 0.1 * ((-1) ** i)
 

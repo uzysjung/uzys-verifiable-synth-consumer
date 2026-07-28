@@ -264,15 +264,20 @@ uzys generic-analyze config/cbc_categories/productivity.yaml ...
 
 ---
 
-## 현재 지원 카테고리
+## 현재 지원 카테고리 (10개)
 
-| 카테고리 | YAML | 속성 수 | D-eff | KISDI R² |
-|---|---|---|---|---|
-| 이커머스 | ecommerce.yaml | 5 | 12.71 | 0.369 |
-| 핀테크/결제 | fintech.yaml | 5 | 11.37 | 0.307 |
-| SNS | sns.yaml | 5 | 12.66 | 0.297 |
-| 인터넷뱅킹 | banking.yaml | 5 | 10.37 | 0.303 |
-| 비디오/OTT | video.yaml | 5 | 17.69 | 0.340 |
+| 카테고리 | YAML | 속성 | D-eff |
+|---|---|---|---|
+| 모바일 통신 | mobile.yaml | 요금, 데이터, 속도, 가족할인, 로밍 | 22.43 |
+| 비디오/OTT | video.yaml | 구독료, 화질, 동시시청, 콘텐츠, 광고 | 17.69 |
+| 헬스/피트니스 | health.yaml | 요금, 콘텐츠, 코칭, 기기연동, 커뮤니티 | 17.27 |
+| 게임 | gaming.yaml | 구독료, 게임라이브러리, 해상도, 멀티플레이어, 플랫폼 | 16.72 |
+| 음악 스트리밍 | music.yaml | 요금, 음질, 라이브러리, 오프라인, 추천 | 15.93 |
+| 모빌리티 | mobility.yaml | 기본요금, 대기시간, 차량등급, 안전, 멤버십 | 13.23 |
+| 이커머스 | ecommerce.yaml | 배송비, 배송속도, 상품구성, 멤버십, 반품 | 12.71 |
+| SNS | sns.yaml | 요금, 광고, 프라이버시, 피드, 메시징 | 12.66 |
+| 핀테크/결제 | fintech.yaml | 수수료, 이체한도, 보안, 보상, 은행연동 | 11.37 |
+| 인터넷뱅킹 | banking.yaml | 수수료, 이체한도, 보안, 보상, 은행연동 | 10.37 |
 
 ---
 
@@ -283,7 +288,7 @@ uzys generic-analyze config/cbc_categories/productivity.yaml ...
 ```sh
 uv run poe lint        # ruff (E/W/F/I/B/C4/UP/RUF/SIM)
 uv run poe typecheck   # mypy strict
-uv run poe test        # pytest (466 tests)
+uv run poe test        # pytest (486 tests)
 ```
 
 ## 제약 사항

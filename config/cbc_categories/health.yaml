@@ -1,0 +1,24 @@
+category: health
+description: "헬스 / 피트니스 구독 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 9900, 19900]
+    type: numeric
+    is_price: true
+
+  - name: content_type
+    levels: [cardio_only, strength_yoga, full_spectrum]
+    type: categorical
+
+  - name: coaching
+    levels: [self_guided, ai_feedback, live_trainer]
+    type: categorical
+
+  - name: device_sync
+    levels: [no_sync, wearable, full_ecosystem]
+    type: categorical
+
+  - name: community
+    levels: [solo, challenges, social_feed]
+    type: categorical

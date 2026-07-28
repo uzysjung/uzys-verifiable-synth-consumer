@@ -38,7 +38,7 @@
 | 정성 평가 | `uzys robustness-test` | ✅ (stub) | 5-layer defense. stub 모드만 (API key 없음) |
 | 보고서 | `uzys generate-report` | ✅ | standalone HTML, EXPLORATORY 경고 포함 |
 
-**검증 게이트**: 466 tests, 56 source files, 20 CLI commands, mypy strict, ruff — all green.
+**검증 게이트**: 486 tests, 56 source files, 20 CLI commands, 10 YAML categories, mypy strict, ruff — all green.
 
 ### 구축된 것: KISDI 실제 데이터 기반 calibration (북극성 달성)
 
