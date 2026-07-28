@@ -22,7 +22,9 @@ import polars as pl
 from pydantic import BaseModel
 
 __all__ = [
+    "DOMAIN_REGISTRY",
     "CalibratedCoefficients",
+    "calibrate_all_domains",
     "calibrate_from_kisdi",
 ]
 
@@ -68,6 +70,8 @@ def calibrate_from_kisdi(
     panel_csv: str | Path,
     demo_csv: str | Path,
     year: str = "2024",
+    adopt_col: str = "p__d26001",
+    adopt_val: str = "1",
 ) -> CalibratedCoefficients:
     """Calibrate binary adoption coefficients from KISDI panel data.
 
@@ -102,8 +106,8 @@ def calibrate_from_kisdi(
     )
     income = np.maximum(income, 1.0)
     male = (np.array(merged["gender"].to_list(), dtype=float) == 1.0).astype(float)
-    ott_raw = merged["p__d26001"].to_list()
-    y = np.array([1 if str(v) == "1" else 0 for v in ott_raw], dtype=int)
+    ott_raw = merged[adopt_col].to_list()
+    y = np.array([1 if str(v) == adopt_val else 0 for v in ott_raw], dtype=int)
 
     valid = (age > 0) & (y >= 0)
     age, income, male, y = age[valid], income[valid], male[valid], y[valid]
@@ -122,4 +126,68 @@ def calibrate_from_kisdi(
         male=float(result.params[4]),
         pseudo_r_squared=float(result.prsquared),
         n_observations=n,
+        source=f"KISDI 미디어패널조사 {year} ({adopt_col})",
     )
+
+
+#: Registry of calibratable service domains.
+DOMAIN_REGISTRY: dict[str, dict[str, str]] = {
+    "ott": {
+        "panel_file": "panel_media_usage.csv",
+        "adopt_col": "p__d26001",
+        "adopt_val": "1",
+    },
+    "ecommerce": {
+        "panel_file": "panel_ecommerce.csv",
+        "adopt_col": "p__i01021",
+        "adopt_val": "1",
+    },
+    "fintech_payment": {
+        "panel_file": "panel_ecommerce.csv",
+        "adopt_col": "p__i02004",
+        "adopt_val": "1",
+    },
+    "fintech_transfer": {
+        "panel_file": "panel_ecommerce.csv",
+        "adopt_col": "p__i02003",
+        "adopt_val": "1",
+    },
+    "internet_banking": {
+        "panel_file": "panel_ecommerce.csv",
+        "adopt_col": "p__i02001",
+        "adopt_val": "1",
+    },
+    "sns": {
+        "panel_file": "panel_media_usage.csv",
+        "adopt_col": "p__d11001",
+        "adopt_val": "1",
+    },
+}
+
+
+def calibrate_all_domains(
+    data_dir: str | Path,
+    year: str = "2024",
+) -> dict[str, CalibratedCoefficients]:
+    """Calibrate adoption coefficients for all registered KISDI domains."""
+    data_dir = Path(data_dir)
+    demo_path = data_dir / "demo_2024.csv"
+    results: dict[str, CalibratedCoefficients] = {}
+
+    for domain, spec in DOMAIN_REGISTRY.items():
+        panel_path = data_dir / spec["panel_file"]
+        if not panel_path.exists():
+            continue
+        try:
+            coeffs = calibrate_from_kisdi(
+                panel_path,
+                demo_path,
+                year=year,
+                adopt_col=spec["adopt_col"],
+                adopt_val=spec["adopt_val"],
+            )
+            results[domain] = coeffs
+        except Exception:
+            continue
+
+    return results

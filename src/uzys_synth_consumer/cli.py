@@ -1,11 +1,9 @@
-"""CLI entry point — ``uzys`` command with 14 subcommands.
+"""CLI entry point — ``uzys`` command with 16 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
 * ``download-data`` / ``validate-raw-data`` — ✅ implemented
-* ``build-population`` — ✅ implemented (stub mode: loader + harmonization;
-  synthpop/simPop R bridge raises ``SynthesizerNotAvailableError`` until
-  R is installed — use ``--dry-run`` for loader-only validation)
+* ``build-population`` — ✅ implemented
 * ``validate-population`` / ``evaluate-service`` / ``robustness-test`` /
   ``generate-report`` — pending, raise NotImplementedError.
 * ``export-survey`` — ✅ implemented (CBC design → CSV + JSON for fielding)
@@ -14,6 +12,8 @@ Implementation status (Phase D):
 * ``market-simulation`` — ✅ implemented (share-of-preference prediction)
 * ``optimize-price`` — ✅ implemented (revenue-maximizing price sweep)
 * ``verify-adoption`` — ✅ implemented (synthetic vs KISDI real adoption)
+* ``calibrate`` — ✅ implemented (multi-domain KISDI coefficient estimation)
+* ``generic-survey`` — ✅ implemented (YAML category → CBC design export)
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from uzys_synth_consumer.decision import (
     CBCDesignConfig,
     CBCResponseSimulatorConfig,
     ServiceProfile,
+    calibrate_all_domains,
     calibrate_from_kisdi,
     fit_cbc_mnl,
     generate_cbc_design,
@@ -1285,6 +1286,124 @@ def verify_adoption_cmd(
         )
 
     console.print(table)
+
+
+@app.command(name="calibrate")
+def calibrate_cmd(
+    data_dir: Annotated[
+        Path,
+        typer.Argument(help="Directory containing KISDI panel CSVs + demo_2024.csv"),
+    ],
+    year: Annotated[
+        str,
+        typer.Option("--year", help="Survey year"),
+    ] = "2024",
+) -> None:
+    """Calibrate adoption coefficients for all KISDI service domains.
+
+    Runs binary logit (age + age² + log_income + male → adoption) for
+    every domain in DOMAIN_REGISTRY and prints a comparison table.
+    """
+    console = Console()
+    console.print(f"\n[bold cyan]Calibrating from KISDI {year}...[/bold cyan]")
+
+    results = calibrate_all_domains(data_dir, year=year)
+
+    if not results:
+        _fail(f"No KISDI data found in {data_dir}")
+        return
+
+    from rich.table import Table
+
+    table = Table(title=f"\nCalibrated Coefficients ({len(results)} domains)", show_lines=False)
+    table.add_column("Domain", style="cyan")
+    table.add_column("N", justify="right")
+    table.add_column("Adoption", justify="right")
+    table.add_column("Intercept", justify="right")
+    table.add_column("Age", justify="right")
+    table.add_column("Log Inc", justify="right")
+    table.add_column("Male", justify="right")
+    table.add_column("R²", justify="right")
+
+    for domain, c in sorted(results.items()):
+        table.add_row(
+            domain,
+            f"{c.n_observations:,}",
+            f"{_adoption_rate(c):.1%}",
+            f"{c.intercept:+.3f}",
+            f"{c.age:+.4f}",
+            f"{c.log_income:+.4f}",
+            f"{c.male:+.4f}",
+            f"{c.pseudo_r_squared:.3f}",
+        )
+
+    console.print(table)
+
+
+def _adoption_rate(c: object) -> float:
+    """Rough adoption rate from intercept + average covariates."""
+    import math
+
+    z = (
+        c.intercept  # type: ignore[attr-defined]
+        + c.age * 40  # type: ignore[attr-defined]
+        + c.age_squared * 40**2 / 100  # type: ignore[attr-defined]
+        + c.log_income * math.log(3_500_000)  # type: ignore[attr-defined]
+        + c.male * 0.5  # type: ignore[attr-defined]
+    )
+    return 1.0 / (1.0 + math.exp(-max(min(z, 500), -500)))
+
+
+@app.command(name="generic-survey")
+def generic_survey_cmd(
+    category_yaml: Annotated[
+        Path,
+        typer.Argument(help="Path to category YAML (e.g. config/cbc_categories/ecommerce.yaml)"),
+    ],
+    output_dir: Annotated[
+        Path,
+        typer.Option("--output-dir", "-o", help="Output directory"),
+    ] = Path("survey/"),
+    n_tasks: Annotated[int, typer.Option("--tasks", "-t")] = 10,
+    n_profiles: Annotated[int, typer.Option("--profiles")] = 3,
+    seed: Annotated[int, typer.Option("--seed")] = 42,
+) -> None:
+    """Generate a CBC design for any product category defined in YAML.
+
+    Creates a D-efficient experimental design and exports it as JSON
+    for use with the generic analyzer.
+    """
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesignConfig,
+        generate_generic_design,
+        load_category_config,
+    )
+
+    if not category_yaml.exists():
+        _fail(f"Category file not found: {category_yaml}")
+        return
+
+    config = load_category_config(category_yaml)
+    design = generate_generic_design(
+        config,
+        GenericDesignConfig(
+            n_tasks=n_tasks,
+            n_profiles=n_profiles,
+            random_seed=seed,
+        ),
+    )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    json_path = output_dir / f"{config.category}_design.json"
+    json_path.write_text(design.model_dump_json(indent=2), encoding="utf-8")
+
+    console = Console()
+    console.print(
+        f"[green]Generated[/green] {config.category} design "
+        f"({len(design.tasks)} tasks, D-eff={design.d_efficiency:.6f})"
+    )
+    console.print(f"  → {json_path} ({json_path.stat().st_size:,} bytes)")
+    console.print(f"  Params: {config.coef_names()}")
 
 
 if __name__ == "__main__":

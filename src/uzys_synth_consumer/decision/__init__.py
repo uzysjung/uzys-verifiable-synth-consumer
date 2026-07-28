@@ -62,7 +62,9 @@ from uzys_synth_consumer.decision.concept_card import (
 from uzys_synth_consumer.decision.display import render_decision_report
 from uzys_synth_consumer.decision.estimator import EstimationResult, fit_binary_logit
 from uzys_synth_consumer.decision.kisdi_calibration import (
+    DOMAIN_REGISTRY,
     CalibratedCoefficients,
+    calibrate_all_domains,
     calibrate_from_kisdi,
 )
 from uzys_synth_consumer.decision.loader import BriefError, load_service_brief
@@ -101,6 +103,7 @@ __all__ = [
     "CBC_COEF_NAMES",
     "CONSUMER_COVARIATE_NAMES",
     "CSV_COLUMNS",
+    "DOMAIN_REGISTRY",
     "PRICE_LEVELS_KRW",
     "RESPONSE_CSV_COLUMNS",
     "AdoptionOutcome",
@@ -136,6 +139,7 @@ __all__ = [
     "ServiceProfile",
     "VerificationResult",
     "VideoQuality",
+    "calibrate_all_domains",
     "calibrate_from_kisdi",
     "design_to_csv",
     "design_to_json",
