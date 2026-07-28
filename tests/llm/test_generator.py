@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import os
+from unittest.mock import MagicMock, patch
+
 import pytest
+from dotenv import load_dotenv
+from pydantic import ValidationError
 
 from uzys_synth_consumer.llm.generator import (
     GeneratorModeError,
+    _LLMNarrative,
     generate_qualitative_response,
     resolve_generator_mode,
 )
@@ -126,13 +132,147 @@ def test_stub_response_contains_zero_numeric_leaks(
             )
 
 
-def test_live_generator_raises_not_implemented(
+def test_live_generator_anthropic_raises_not_implemented(
     test_service_brief,
     test_decision_report,
 ) -> None:
-    with pytest.raises(NotImplementedError, match="Live"):
+    with pytest.raises(NotImplementedError, match="anthropic"):
+        generate_qualitative_response(
+            service_brief=test_service_brief,
+            prediction=test_decision_report.predictions[0],
+            generator_mode="anthropic",
+        )
+
+
+def _patch_agent_with_narrative(narrative: _LLMNarrative) -> patch:
+    """Patch pydantic_ai.Agent so run_sync returns the given narrative."""
+    mock_result = MagicMock()
+    mock_result.output = narrative
+
+    mock_instance = MagicMock()
+    mock_instance.run_sync.return_value = mock_result
+
+    mock_cls = MagicMock(return_value=mock_instance)
+    return patch("pydantic_ai.Agent", mock_cls)
+
+
+_CLEAN_NARRATIVE = _LLMNarrative(
+    comprehension="This streaming service offers curated content for households.",
+    problem_relevance="Managing fragmented subscriptions is a familiar frustration.",
+    perceived_value="The unified approach appeals to busy families seeking simplicity.",
+    qualitative_reason=(
+        "Consumers appreciate the convenience of consolidation but hesitate "
+        "due to overlap with services they already use and enjoy."
+    ),
+)
+
+
+def test_live_openai_constructs_response_from_llm(
+    monkeypatch: pytest.MonkeyPatch,
+    test_service_brief,
+    test_decision_report,
+) -> None:
+    """Live openai mode: LLM produces narrative, engine owns trial_intent."""
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://test.example.com")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+
+    with _patch_agent_with_narrative(_CLEAN_NARRATIVE):
+        response = generate_qualitative_response(
+            service_brief=test_service_brief,
+            prediction=test_decision_report.predictions[0],
+            generator_mode="openai",
+        )
+
+    assert isinstance(response, QualitativeResponse)
+    assert response.segment_label == "all_consumers"
+    assert response.comprehension == _CLEAN_NARRATIVE.comprehension
+    assert response.qualitative_reason == _CLEAN_NARRATIVE.qualitative_reason
+
+
+def test_live_openai_trial_intent_owned_by_engine(
+    monkeypatch: pytest.MonkeyPatch,
+    test_service_brief,
+    test_decision_report,
+) -> None:
+    """P(signup)=0.223 → leaning-against. LLM never sets trial_intent."""
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://test.example.com")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+
+    with _patch_agent_with_narrative(_CLEAN_NARRATIVE):
+        response = generate_qualitative_response(
+            service_brief=test_service_brief,
+            prediction=test_decision_report.predictions[0],
+            generator_mode="openai",
+        )
+
+    assert response.trial_intent == TrialIntent.LEANING_AGAINST
+
+
+def test_live_openai_numeric_leak_caught_by_layer1(
+    monkeypatch: pytest.MonkeyPatch,
+    test_service_brief,
+    test_decision_report,
+) -> None:
+    """If the LLM leaks numerics, QualitativeResponse construction aborts."""
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://test.example.com")
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+
+    leaky = _LLMNarrative(
+        comprehension="This service costs 9900원 per month for basic access.",
+        problem_relevance="Managing subscriptions is frustrating for many users.",
+        perceived_value="The features are appealing to households with children.",
+        qualitative_reason="Consumers find value in consolidation of their media apps.",
+    )
+
+    with _patch_agent_with_narrative(leaky), pytest.raises(ValidationError, match="Numeric leak"):
         generate_qualitative_response(
             service_brief=test_service_brief,
             prediction=test_decision_report.predictions[0],
             generator_mode="openai",
         )
+
+
+@pytest.mark.slow
+@pytest.mark.integration
+class TestLLMLiveIntegration:
+    """Real GLM 5.2 API call via z.ai OpenAI-compatible endpoint.
+
+    Requires OPENAI_API_KEY + OPENAI_BASE_URL + OPENAI_MODEL in .env.
+    Skipped automatically if the key is missing.
+    """
+
+    def test_live_glm_response_passes_all_defense_layers(
+        self,
+        test_service_brief,
+        test_decision_report,
+    ) -> None:
+        load_dotenv()
+        if not os.environ.get("OPENAI_API_KEY"):
+            pytest.skip("OPENAI_API_KEY not set")
+
+        response = generate_qualitative_response(
+            service_brief=test_service_brief,
+            prediction=test_decision_report.predictions[0],
+            generator_mode="openai",
+        )
+
+        assert isinstance(response, QualitativeResponse)
+        assert response.segment_label == "all_consumers"
+        assert response.trial_intent == TrialIntent.LEANING_AGAINST
+
+        for field_name in (
+            "comprehension",
+            "problem_relevance",
+            "perceived_value",
+            "qualitative_reason",
+        ):
+            text = getattr(response, field_name)
+            for leak_class, pattern in NUMERIC_LEAK_PATTERNS:
+                match = pattern.search(text)
+                assert match is None, (
+                    f"Field {field_name!r} leaked {leak_class!r}: "
+                    f"{match.group()!r}"
+                )

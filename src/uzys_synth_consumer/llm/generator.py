@@ -22,6 +22,8 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from uzys_synth_consumer.llm.schema import (
     QualitativeResponse,
     TrialIntent,
@@ -182,6 +184,88 @@ def _stub_response(
     )
 
 
+class _LLMNarrative(BaseModel):
+    """LLM structured output — narrative fields only.
+
+    ``trial_intent`` and ``segment_label`` are owned by the statistical
+    engine (Pattern 1), NOT the LLM. This model captures only the 4
+    narrative fields. Layer 1 defense runs when ``QualitativeResponse``
+    is constructed downstream.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    comprehension: str = Field(..., min_length=10, max_length=500)
+    problem_relevance: str = Field(..., min_length=10, max_length=500)
+    perceived_value: str = Field(..., min_length=10, max_length=800)
+    qualitative_reason: str = Field(..., min_length=20, max_length=1000)
+
+
+_SYSTEM_PROMPT = """\
+You are a consumer research analyst producing qualitative explanations
+for synthetic consumer segments in the Korean internet services market.
+
+## CRITICAL: No Numeric Values
+You must NEVER include numeric values in any field. This is the project's
+#1 invariant — violations abort the entire report.
+
+Forbidden:
+- Prices, currency: 원, KRW, $, €, ¥, £, 만원, 천원
+- Percentages: %, 퍼센트, percent, 프로
+- Probabilities, decimals: 0.xx, 확률, 가능성, p=
+- Counts: 명, 개, 회, 건, 가구, 사용자, 구독자, 가입자
+- Ratios, fractions: X/Y, 분의
+- Multipliers: 배, x more/less
+- Statistical notation: sigma, mu, alpha, beta, N=
+- Approximated numbers: 약 N, 대략 N, 총 N, 평균 N
+- Sino-Korean numerals with power suffixes: 이십만, 삼백, 오천
+
+Use qualitative magnitude language instead: high, low, many, few, strong,
+weak, significant, marginal, widespread, limited, broad, narrow.
+
+## Context
+You receive a service brief and a consumer segment with their
+trial_intent (how inclined they are to try the service). The
+trial_intent is determined by the statistical engine — you do NOT
+choose it. Your job is to explain it qualitatively.
+
+## Output
+Produce exactly 4 fields as JSON:
+- comprehension: What this service is, for this segment (10-500 chars)
+- problem_relevance: What problem it solves for them (10-500 chars)
+- perceived_value: How they perceive its value (10-800 chars)
+- qualitative_reason: Why they have this trial_intent (20-1000 chars)
+"""
+
+
+def _build_user_prompt(
+    service_brief: ServiceBrief,
+    prediction: DecisionLayerPrediction,
+    trial_intent: TrialIntent,
+) -> str:
+    """Build the user-facing prompt from service + segment context."""
+    intent_description = {
+        TrialIntent.WOULD_DEFINITELY_TRY: "would definitely try this service",
+        TrialIntent.LEANING_TOWARD: "are leaning toward trying this service",
+        TrialIntent.NEUTRAL: "are neutral about this service",
+        TrialIntent.LEANING_AGAINST: "are leaning against trying this service",
+        TrialIntent.WOULD_NOT_TRY: "would not try this service",
+    }
+
+    return (
+        f"## Service\n"
+        f"Name: {service_brief.service_name}\n"
+        f"Category: {service_brief.service_category.value}\n"
+        f"Description: {service_brief.description or 'Not specified'}\n\n"
+        f"## Segment\n"
+        f"Label: {prediction.segment_label}\n\n"
+        f"These consumers {intent_description[trial_intent]}.\n\n"
+        f"## Task\n"
+        f"Explain WHY this segment feels this way. Write 4 qualitative fields.\n"
+        f"Remember: NO numeric values of any kind. Use only qualitative language.\n"
+    )
+
+
 def _live_response(
     service_brief: ServiceBrief,
     prediction: DecisionLayerPrediction,
@@ -190,11 +274,51 @@ def _live_response(
 ) -> QualitativeResponse:
     """Live LLM call via pydantic-ai.
 
-    NOT YET IMPLEMENTED — the stub path is sufficient for module 7's
-    invariant verification. When real LLM calls are needed, implement
-    using pydantic-ai Agent with structured QualitativeResponse output.
+    Uses the OpenAI-compatible API configured via environment variables
+    ``OPENAI_API_KEY``, ``OPENAI_BASE_URL``, ``OPENAI_MODEL``. Supports
+    GLM, GPT, and any provider that speaks the OpenAI Chat Completions
+    protocol.
+
+    The statistical engine owns ``trial_intent`` and ``segment_label``
+    (Pattern 1). The LLM produces only the 4 narrative fields. Layer 1
+    defense (``no_numeric_leak``) runs automatically when
+    ``QualitativeResponse`` is constructed from the LLM output.
     """
-    raise NotImplementedError(
-        f"Live {provider} generator not yet implemented. Use generator_mode='stub'. "
-        f"See docs/METHODOLOGY.md § 4.2 for the pydantic-ai integration plan."
+    if provider != "openai":
+        raise NotImplementedError(
+            f"Live {provider} generator not yet implemented. "
+            f"Use generator_mode='openai' or 'stub'."
+        )
+
+    from pydantic_ai import Agent
+    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.providers.openai import OpenAIProvider
+
+    trial_intent = _infer_trial_intent(prediction.p_signup)
+
+    model = OpenAIChatModel(
+        os.environ.get("OPENAI_MODEL", "gpt-4o"),
+        provider=OpenAIProvider(
+            base_url=os.environ.get("OPENAI_BASE_URL"),
+            api_key=os.environ["OPENAI_API_KEY"],
+        ),
+    )
+
+    agent: Agent[None, _LLMNarrative] = Agent(
+        model,
+        output_type=_LLMNarrative,
+        system_prompt=_SYSTEM_PROMPT,
+    )
+
+    user_prompt = _build_user_prompt(service_brief, prediction, trial_intent)
+    result = agent.run_sync(user_prompt)
+    narrative = result.output
+
+    return QualitativeResponse(
+        segment_label=prediction.segment_label,
+        trial_intent=trial_intent,
+        comprehension=narrative.comprehension,
+        problem_relevance=narrative.problem_relevance,
+        perceived_value=narrative.perceived_value,
+        qualitative_reason=narrative.qualitative_reason,
     )
