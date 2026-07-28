@@ -12,6 +12,7 @@ from uzys_synth_consumer.decision.cbc_generic import (
     GenericDesignConfig,
     GenericProfile,
     compute_generic_wtp,
+    default_betas,
     encode_generic_profile,
     fit_generic_mnl,
     generate_generic_design,
@@ -466,3 +467,35 @@ class TestPriceOptimization:
         ))]
         opt_comp = optimize_generic_price(result, config, focal, strong_comp)
         assert opt_comp.optimal_share < opt_solo.optimal_share
+
+
+class TestDefaultBetas:
+    def test_price_negative(self, config: CategoryConfig) -> None:
+        betas = default_betas(config)
+        names = config.coef_names()
+        price_name = config.price_attr.name if config.price_attr else ""
+        price_idx = names.index(price_name)
+        assert betas[price_idx] < 0
+
+    def test_length_matches_params(self, config: CategoryConfig) -> None:
+        betas = default_betas(config)
+        assert len(betas) == config.n_dummy_params
+
+    def test_non_price_nonzero(self, config: CategoryConfig) -> None:
+        betas = default_betas(config)
+        names = config.coef_names()
+        price_name = config.price_attr.name if config.price_attr else ""
+        for i, name in enumerate(names):
+            if name != price_name:
+                assert betas[i] != 0.0
+
+    def test_produces_valid_responses(
+        self, config: CategoryConfig, design: object
+    ) -> None:
+        betas = default_betas(config)
+        responses = simulate_generic_responses(
+            design, config, betas, n_respondents=10, seed=42
+        )
+        assert len(responses) == 10 * len(design.tasks)  # type: ignore[attr-defined]
+        for _, _, chosen in responses:
+            assert chosen >= 0

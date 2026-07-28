@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 19 subcommands.
+"""CLI entry point — ``uzys`` command with 20 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -14,6 +14,7 @@ Implementation status (Phase D):
 * ``verify-adoption`` — ✅ implemented (synthetic vs KISDI real adoption)
 * ``calibrate`` — ✅ implemented (multi-domain KISDI coefficient estimation)
 * ``generic-survey`` — ✅ implemented (YAML category → CBC design export)
+* ``generic-simulate`` — ✅ implemented (YAML category → synthetic CBC responses)
 * ``generic-analyze`` — ✅ implemented (YAML category → conditional logit + WTP)
 * ``generic-market`` — ✅ implemented (YAML category → market share prediction)
 * ``generic-optimize`` — ✅ implemented (YAML category → revenue-maximizing price)
@@ -1407,6 +1408,71 @@ def generic_survey_cmd(
     )
     console.print(f"  → {json_path} ({json_path.stat().st_size:,} bytes)")
     console.print(f"  Params: {config.coef_names()}")
+
+
+@app.command(name="generic-simulate")
+def generic_simulate_cmd(
+    category_yaml: Annotated[
+        Path,
+        typer.Argument(help="Path to category YAML"),
+    ],
+    design_path: Annotated[Path, typer.Argument(help="Path to generic design JSON")],
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="Output CSV path"),
+    ] = Path("responses.csv"),
+    n_respondents: Annotated[int, typer.Option("--respondents", "-n")] = 200,
+    betas_path: Annotated[
+        Path | None,
+        typer.Option("--betas", "-b", help="JSON file with coefficient values"),
+    ] = None,
+    seed: Annotated[int, typer.Option("--seed")] = 42,
+) -> None:
+    """Simulate CBC responses for any YAML category.
+
+    If --betas is omitted, auto-generates reasonable defaults:
+    price attribute gets -0.0001, all others get alternating ±0.15.
+
+    Betas JSON format::
+
+        {"monthly_fee_krw": -0.0002, "max_resolution_4k": 0.3, ...}
+    """
+    import numpy as np
+
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        default_betas,
+        load_category_config,
+        simulate_generic_responses,
+        write_generic_responses_csv,
+    )
+
+    for path in [category_yaml, design_path]:
+        if not path.exists():
+            _fail(f"File not found: {path}")
+            return
+
+    config = load_category_config(category_yaml)
+    design = GenericDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+
+    coef_names = config.coef_names()
+    if betas_path and betas_path.exists():
+        betas_raw: dict[str, Any] = json.loads(betas_path.read_text(encoding="utf-8"))
+        betas = np.array([float(betas_raw.get(name, 0.0)) for name in coef_names])
+    else:
+        betas = default_betas(config)
+
+    responses = simulate_generic_responses(
+        design, config, betas, n_respondents=n_respondents, seed=seed
+    )
+    write_generic_responses_csv(responses, output)
+
+    console = Console()
+    console.print(
+        f"[green]Simulated[/green] {len(responses)} choices "
+        f"({n_respondents} respondents x {len(design.tasks)} tasks)"
+    )
+    console.print(f"  → {output} ({output.stat().st_size:,} bytes)")
 
 
 @app.command(name="generic-analyze")

@@ -41,6 +41,7 @@ __all__ = [
     "GenericPricePoint",
     "GenericProfile",
     "compute_generic_wtp",
+    "default_betas",
     "encode_generic_profile",
     "fit_generic_mnl",
     "generate_generic_design",
@@ -155,6 +156,23 @@ def load_category_config(yaml_path: str | Path) -> CategoryConfig:
     """Load a category definition from YAML."""
     data = yaml.safe_load(Path(yaml_path).read_text(encoding="utf-8"))
     return CategoryConfig(**data)
+
+
+def default_betas(config: CategoryConfig) -> np.ndarray:
+    """Generate reasonable default part-worths for simulation.
+
+    Price attribute: -0.0001 (small negative).
+    All others: alternating ±0.15 (varied preferences).
+    """
+    names = config.coef_names()
+    betas = np.zeros(len(names))
+    price_name = config.price_attr.name if config.price_attr else ""
+    for i, name in enumerate(names):
+        if name == price_name:
+            betas[i] = -0.0001
+        else:
+            betas[i] = 0.15 * ((-1) ** i)
+    return betas
 
 
 # ---------------------------------------------------------------------------

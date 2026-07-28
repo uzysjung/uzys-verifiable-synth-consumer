@@ -27,7 +27,7 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 | 북극성 검증 | ✅ **PASS** — OTT MAE=1.4pp (합성 vs KISDI 실제) |
 | Phase 4 — Real survey + MXL | ⏳ CBC 실제 응답 데이터 수집 대기 |
 
-19 CLI commands working today:
+20 CLI commands working today:
 
 ```
 # Data pipeline
@@ -51,6 +51,7 @@ uzys optimize-price              # revenue-maximizing price sweep
 uzys calibrate                   # KISDI multi-domain calibration (6 domains)
 uzys verify-adoption             # synthetic vs KISDI real adoption (VALIDATED)
 uzys generic-survey              # YAML-driven generic CBC design
+uzys generic-simulate            # YAML-driven generic CBC response simulation
 uzys generic-analyze             # YAML-driven generic CBC analysis + WTP
 uzys generic-market              # YAML-driven generic market share simulation
 uzys generic-optimize            # YAML-driven generic revenue-maximizing price
@@ -87,7 +88,7 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **459 tests passing**, 56 source files, mypy strict.
+Current baseline: **463 tests passing**, 56 source files, mypy strict.
 
 ## Architecture
 

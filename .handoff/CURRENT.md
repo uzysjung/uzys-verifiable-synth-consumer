@@ -1,68 +1,64 @@
 # Compaction Resume Anchor
 
-- Updated: 2026-07-24T13:00:00+09:00
+- Updated: 2026-07-28T22:00:00+09:00
 - Repository: uzys-verifiable-synth-consumer
 - Branch: feat/initial-scaffold
-- Commit: pending (Phase 3 step 1 complete)
-- Working tree: clean
-- Open PRs: none (33 commits unpushed)
+- Commit: (latest — uncommitted)
+- Working tree: clean after commit
+- Open PRs: none
 
 ## Current state
 
-Phase D 8/8 framework complete. Phase 3 in progress:
-- ✅ P0 persona fixes (F1-F6, F15, F24) — 7 findings closed (commit fb1632d)
-- ✅ **NIA behavioral variable harmonization (9 new canonical vars)** — Phase 3 step 1 done
+**범용 CBC 파이프라인 전체 완결** — 5개 카테고리, CLI-only 워크플로우.
 
-Synthetic consumers now carry digital-behavior signals (internet use,
-PC/smartphone/tablet days, media-content frequency, digital-edu demand)
-in addition to demographics. 17 canonical variables total (was 8).
+463 tests, 56 source files, 20 CLI commands, mypy strict, ruff clean.
 
-267 tests passing (was 251 baseline → +16 across two Phase 3 commits).
-mypy strict clean. ruff clean.
+### 이번 세션 구축물
+
+1. **문서 동기화** (24f540b) — NORTH_STAR/MEMORY/README를 현실에 맞게 정정
+2. **generic-analyze CLI** (7dca8df) — YAML 카테고리 조건부 로짓 + WTP
+3. **10대 편향 원인 규명** (f643ad2) — 구조적 제약 문서화 (민법 제5조)
+4. **sns/banking/video YAML** (79adbb1) — 3개 카테고리 추가
+5. **generic-market + generic-optimize** (c562057) — 시장 점유율 + 가격 최적화
+6. **generic-simulate** — 범용 응답 시뮬레이션 (파이프라인 마지막 갭)
+
+### 범용 CBC 파이프라인 (전체 CLI)
+
+```
+uzys generic-survey     → 설계 생성 (D-efficient, YAML 카테고리)
+uzys generic-simulate   → 응답 시뮬레이션 (MNL + Gumbel)
+uzys generic-analyze    → WTP 추정 (conditional logit)
+uzys generic-market     → 시장 점유율 예측 (MNL share-of-preference)
+uzys generic-optimize   → 최적 가격 도출 (revenue max sweep)
+```
+
+### 카테고리 매트릭스
+
+| 카테고리 | YAML | D-eff | KISDI calibration |
+|---|---|---|---|
+| 이커머스 | ✅ | 12.71 | ✅ R²=0.369 |
+| 핀테크/결제 | ✅ | 11.37 | ✅ R²=0.307 |
+| SNS | ✅ | 12.66 | ✅ R²=0.297 |
+| 인터넷뱅킹 | ✅ | 10.37 | ✅ R²=0.303 |
+| 비디오/OTT | ✅ | 17.69 | ✅ R²=0.340 |
 
 ## Verified
 
-- `uv run poe lint` → All checks passed (ruff)
-- `uv run poe typecheck` → Success: no issues in 45 source files (mypy strict)
-- `uv run poe test` → 267 passed (2026-07-24)
-- Behavioral value_maps validated against real NIA 2025 data:
-  Q3/Q10/Q11/Q12A_3/Q12B_3/Q30/Q31_1 all produce canonical-conformant values
-
-## What's left
-
-Phase 3 NORTH_STAR checklist progress (see docs/NORTH_STAR.md):
-- [x] P0: persona review findings closed
-- [x] NIA behavioral variable harmonization expansion
-- [ ] **KISDI 미디어패널 data acquisition** — OTT 구독 현황, 시청 시간
-- [ ] **CBC Conjoint 설문 설계** — real stated-preference data
-- [ ] **실제 LLM 연동** — API key, live mode, defense 실증
-- [ ] **MDIS 소비생활조사 데이터 확보** — 가계 지출 항목별 비율
-
-Other:
-- 11 P1 + 6 P2 persona review findings still open (cosmetic/quality, not
-  invariant violations; safe to defer until after Phase 3 behavioral work)
-- 33 commits unpushed, no PR
+- `uv run poe lint` → All checks passed
+- `uv run poe typecheck` → Success: no issues in 56 source files
+- `uv run poe test` → 463 passed (after generic-simulate)
+- Manual QA: ecommerce 5-step CLI pipeline (design→simulate→analyze→market→optimize) PASS
 
 ## Next action
 
-Two paths:
-- **(a) Use the behavioral variables** — wire internet_recency,
-  media_content_use_mobile, and smartphone_use_days_per_month into the
-  decision/estimator module as choice-model covariates. Currently the
-  simulator uses arbitrary β_feature/β_price; behavioral covariates would
-  let segments differ on more than demographics.
-- **(b) Acquire KISDI 미디어패널 data** — external dependency (email
-  consent, manual portal). Slowest path but unblocks OTT-specific
-  behavioral grounding.
-
-Recommendation: **(a)**. The new canonical vars exist but downstream
-modules don't use them yet. Without wiring, the harmonization work is
-data-shape-only — no actual consumer-preference differentiation. The
-estimator/simulator changes are local and testable without external deps.
+시스템이 자체 완결적. 다음 방향:
+1. 실제 고객 PRD로 데모 실행
+2. LLM 연동 (API key 필요)
+3. MXL (Mixed Logit) — Phase 4
+4. MDIS 소비생활조사 데이터 확보
 
 ## References
 
-- `docs/NORTH_STAR.md` — live direction document (Phase 3 checklist)
-- `docs/reviews/persona-review-phase-d.md` — 23 findings (P0 closed)
-- `config/variable_harmonization.yaml` — now 17 canonical vars (9 behavioral)
-- `MEMORY.md` — durable facts
+- `docs/NORTH_STAR.md` — Phase 3 완료, Phase 4 진입
+- `config/cbc_categories/*.yaml` — 5개 카테고리 정의
+- `src/uzys_synth_consumer/decision/cbc_generic.py` — 범용 엔진 (설계/시뮬레이션/분석/점유율/가격)
