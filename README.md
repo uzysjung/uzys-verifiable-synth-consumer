@@ -25,9 +25,9 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 | Phase 2 — Framework (8/8 modules) | ✅ complete |
 | Phase 3 — Data + Calibration | ✅ **NIA 2025 + KISDI 2024** (8,682 panelists, 6 domains) |
 | 북극성 검증 | ✅ **PASS** — OTT MAE=1.4pp (합성 vs KISDI 실제) |
-| Phase 4 — Real survey + MXL | ⏳ CBC 실제 응답 데이터 수집 대기 |
+| Phase 4 — Real survey + MXL | ⏳ CBC 실제 응답 데이터 수집 대기 (MXL 엔진 구축 완료) |
 
-20 CLI commands working today:
+21 CLI commands working today:
 
 ```
 # Data pipeline
@@ -55,6 +55,9 @@ uzys generic-simulate            # YAML-driven generic CBC response simulation
 uzys generic-analyze             # YAML-driven generic CBC analysis + WTP
 uzys generic-market              # YAML-driven generic market share simulation
 uzys generic-optimize            # YAML-driven generic revenue-maximizing price
+
+# Mixed Logit (Phase 4 — IIA relaxation)
+uzys mxl-estimate                 # panel MXL via biogeme (random coefficients)
 
 # Reporting
 uzys robustness-test             # 5-layer numeric-leak defense
@@ -88,13 +91,13 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **486 tests passing**, 56 source files, 10 YAML categories, mypy strict.
+Current baseline: **500 tests** (413 fast + 87 slow/integration), 57 source files, 21 CLI commands, 10 YAML categories, mypy strict.
 
 ## Architecture
 
 ```
 src/uzys_synth_consumer/
-├── cli.py                    # Typer entry — 16 subcommands
+├── cli.py                    # Typer entry — 21 subcommands
 ├── research/                 # ✅ config/data_sources.yaml catalog
 ├── ingestion/                # ✅ config/ingestion_plan.yaml procedures + SHA-256 verify
 ├── harmonization/            # ✅ config/variable_harmonization.yaml mappings
