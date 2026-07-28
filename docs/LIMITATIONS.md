@@ -178,31 +178,32 @@
 
 ---
 
-## 7. What This Project CANNOT Do (1차 MVP)
+## 7. What This Project CANNOT Do (현재 상태)
 
-명시적으로 못한다 (1차 MVP):
+명시적으로 못한다:
 
-1. **실제 매출/시장점유율 예측** — RP 데이터 없음; WTP는 stated-preference 추정치
-2. **정확한 가격탄력성 확정** — stated-preference 기반; ±10-30% 가상 편향
-3. **VALIDATED_DECISION 선언** — 실제 서비스 행동 데이터 수집 전까지 불가
+1. **CBC WTP를 "한국 소비자의 실제 WTP"로 표현** — CBC WTP는 합성소비자 시뮬레이션 기반. 실제 설문 응답(n≥300) 수집 전까지 EXPLORATORY_ONLY. 단, 채택률 예측(OTT MAE 1.4pp)은 VALIDATED.
+2. **정확한 가격탄력성 확정** — stated-preference 기반; ±10-30% 가상 편향. 단, 가격 최적화(directional)는 가능.
+3. **VALIDATED_DECISION 선언 (CBC/WTP)** — 채택률은 VALIDATED 가능하나, choice/WTP는 real CBC 데이터 없이 EXPLORATORY_ONLY.
 4. **65+, widowed, 장애인 등 underrepresented 세그먼트 정밀 예측** — LLM 페르소나 bias
-5. **복수 LLM provider 결과 동일성 보장** — Bisbee 2024: 모델 버전 drift 시 다른 결과
-6. **합성 모집단 공개 시 PIPA 자동 면제** — 심의위원회 평가 필요
-7. **한국인 이외 모집단 (외국인, 청소년 19세 미만, 사업자)** — 별도 모집단 모델 필요
-8. **정치·의료 등 고위험 의견 예측** — Non-Scope (프로젝트 범위 명시적 제외)
+5. **10대 핀테크/뱅킹/SNS 예측** — KISDI 10대 패널 18명 (0.2%), 채택률 0% (민법 제5조 구조적 제약). OTT 10대는 정상 (MAE 0.7pp).
+6. **복수 LLM provider 결과 동일성 보장** — Bisbee 2024: 모델 버전 drift 시 다른 결과
+7. **합성 모집단 공개 시 PIPA 자동 면제** — 심의위원회 평가 필요
+8. **한국인 이외 모집단 (외국인, 사업자)** — 별도 모집단 모델 필요
+9. **정치·의료 등 고위험 의견 예측** — Non-Scope (프로젝트 범위 명시적 제외)
 
 ---
 
-## 8. What This Project CAN Do (1차 MVP)
+## 8. What This Project CAN Do (현재 상태)
 
-1. **모집단 통계적 재현** — marginal + joint distribution 검증 가능
-2. **세그먼트별 반응 차이 탐색** — directional findings (통계적 유의성 아님)
-3. **서비스 콘셉트 이해도 / 필요성 정성 평가** — LLM 정성 layer의 약점 (variance) 보완
-4. **가격 범위 탐색** — Van Westendorp PMC/PME/IPP/OPP 4점
-5. **핵심 기능 우선순위** — Conjoint part-worths (within stated-preference bias)
-6. **전환 장벽 / 거부 요인 정성 분석** — LLM qualitative_reason 필드
-7. **재현 가능한 연구 워크플로우** — 동일 seed에서 동일 결과
-8. **결론 안정성 검증** — 5-seed × 2-model × 3-prompt stability battery
+1. **채택률 예측 (VALIDATED)** — OTT MAE 1.4pp, 이커머스 MAE 2.2pp (KISDI 8,682명 실제 검증)
+2. **모집단 통계적 재현** — marginal + joint distribution 검증 (S_pMSE=1.0000)
+3. **CBC 설계 + 시뮬레이션 + 분석** — 5개 카테고리 YAML, D-efficient 설계 → WTP 추정
+4. **시장 점유율 예측** — MNL share-of-preference (EXPLORATORY)
+5. **가격 최적화** — 수익 최대화 가격 sweep (EXPLORATORY)
+6. **세그먼트별 반응 차이 탐색** — directional findings
+7. **새 카테고리 즉시 추가** — YAML 1개 파일 → 전체 파이프라인
+8. **재현 가능한 연구 워크플로우** — 동일 seed에서 동일 결과
 
 ---
 

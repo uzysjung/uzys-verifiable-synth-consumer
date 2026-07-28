@@ -1,7 +1,6 @@
 # Model Card — uzys-verifiable-synth-consumer
 
-> **Status**: skeleton. Sections marked TODO will be filled once the first
-> synthetic population is generated and validated.
+> **Status**: Phase 3 complete. NIA 7,000 합성소비자 생성 + KISDI 8,682명 calibration + 북극성 검증 PASS (OTT MAE 1.4pp). CBC 실제 응답 데이터 수집 대기 (Phase 4).
 
 This model card follows the spirit of Mitchell et al. (2019) *Model Cards
 for Model Reporting* and adapts it for synthetic populations. Korean PIPA
@@ -13,7 +12,7 @@ information; this document serves both audiences.
 | Field | Value |
 |---|---|
 | **Name** | uzys-verifiable-synth-consumer |
-| **Version** | 0.1.0 (pre-data; no population generated yet) |
+| **Version** | 0.2.0 (Phase 3: KISDI calibration + north star verified) |
 | **Owner** | TODO — name maintaining organisation |
 | **License** | GPL-2.0-only (contiguous with synthpop, simPop) |
 | **Citation** | TODO — BibTeX entry once first release is published |
@@ -43,12 +42,12 @@ information; this document serves both audiences.
 
 ## 3. Training Data
 
-| Source | Years | Sample n | License |
-|---|---|---|---|
-| MDIS (5 surveys) | TODO post-download | TODO | 통계법 Art 39 |
-| KISDI Media Panel | 2010-2025 | 3,956 HH / 8,411 ind. (2025) | 공공누리 Type 2 |
-| KCA Consumer Indicators | CLI 2013-2025, KCMEI 2015-2024, CEI 2014-2022 | 10k / 40k / 4k+5k | academic-only |
-| NIA Digital Divide | 2016-2025 (annual) | 15,000 | 공공저작물 Type 2 |
+| Source | Years | Sample n | License | Status |
+|---|---|---|---|---|
+| MDIS (5 surveys) | TODO post-download | TODO | 통계법 Art 39 | 미확보 |
+| KISDI Media Panel | 2020-2025 | 8,693 panelists (2024 wave) | 공공누리 Type 2 | ✅ 확보 + calibration |
+| KCA Consumer Indicators | CLI 2013-2025, KCMEI 2015-2024, CEI 2014-2022 | 10k / 40k / 4k+5k | academic-only | 미확보 |
+| NIA Digital Divide | 2025 | 7,000 (synthetic pop) | 공공저작물 Type 2 | ✅ 확보 + 합성모집단 |
 
 **Pre-processing**: see `config/variable_harmonization.yaml` for the
 canonical-variable mappings applied to each source before synthesis.
@@ -73,6 +72,8 @@ Per `docs/VALIDATION_PROTOCOL.md` (10-step recipe). Metrics:
 
 **TODO post-validation**: actual metric values per generated population,
 released alongside the population itself.
+
+**북극성 검증 결과 (2026-07-28)**: NIA 합성소비자 7,000명 vs KISDI 실제 8,682명 OTT 채택률 — MAE 1.4pp (기준 3.0pp → PASS). 이커머스 MAE 2.2pp (PASS). 463 tests, 56 source files.
 
 ## 5. Limitations
 

@@ -1,8 +1,11 @@
 # CBC Design — 선택기반 콘조인트 실험설계
 
-CBC(Choice-Based Conjoint)는 합성 설문 도구의 트레이드오프 평가 단계다. 6개 한국 OTT 속성을 사용하여 D-efficient 실험설계를 생성하고, 각 응답자에게 10개의 선택 과제(choice task)를 제시한다. ConceptCard(정성 컨셉 평가)와 함께 최소 합성 설문 도구를 구성한다.
+CBC(Choice-Based Conjoint)는 합성 설문 도구의 트레이드오프 평가 단계다. 본 프로젝트는 두 가지 CBC 엔진을 제공한다:
 
-실제 RP(revealed preference) 데이터가 수집되기 전까지, CBC 설계는 spec + generator 역할을 수행한다 — 필드 워크(fielding) 준비는 되어 있지만 아직 실행되지 않았다.
+1. **OTT 전용 엔진** (`cbc.py`): 6개 한국 OTT 속성, D-efficient 설계. 이 문서의 대부분이 이 엔진을 설명한다.
+2. **범용 엔진** (`cbc_generic.py`): YAML 파일로 임의 카테고리를 정의. 5개 카테고리가 사전 구성되어 있으며 새 카테고리는 YAML 1개 파일로 추가 가능. **§범용 엔진** 섹션 참조.
+
+실제 RP(revealed preference) 데이터가 수집되기 전까지, CBC 설계는 spec + generator 역할을 수행한다 — 필드 워크(fielding) 준비는 되어 있지만 아직 실행되지 않았다. 단, KISDI 미디어패널 실제 데이터(8,682명)로 채택 모델 calibration + 북극성 검증(MAE 1.4pp PASS)은 완료되었다.
 
 ---
 
@@ -150,3 +153,35 @@ Full factorial 후보 집합: 6 × 4 × 3 × 2 × 3 × 2 = **864 프로파일**.
 - **필드 워크는 외부**: 설계는 spec + generator이며, 실제 설문 배포(Qualtrics 등)는 이 모듈의 범위 밖이다.
 - **MXL 업그레이드 경로**: 실제 RP 데이터 수집 후, binary logit(`fit_binary_logit`)에서 biogeme의 mixed logit으로 업그레이드 (`docs/METHODOLOGY.md` § A9-B 참조).
 - **수준 균형(level balance)**: D-efficient 설계는 정보량을 최적화하며, 수준의 완전 균등 분포를 보장하지 않는다. 경험적 허용 범위는 ±25% (직교 설계의 이론적 ±15%가 아님). `tests/decision/test_cbc.py`의 `test_level_balance_within_tolerance` 참조.
+
+---
+
+## 범용 엔진 (cbc_generic.py)
+
+OTT 전용 엔진의 모든 알고리즘(D-efficient 좌표 하강, MNL 시뮬레이션, 조건부 로짓 추정)을 카테고리 무관하게 일반화한 엔진. YAML 파일 1개로 임의 제품 카테고리를 정의하면 설계 → 시뮬레이션 → 분석 → 점유율 → 가격 최적화까지 전체 파이프라인이 즉시 작동한다.
+
+### 카테고리 정의 (YAML)
+
+`config/cbc_categories/` 디렉토리에 카테고리 YAML 파일 작성. 형식은 `config/README.md` 참조.
+
+### 사전 구성 카테고리
+
+| 카테고리 | 속성 수 | D-eff | KISDI calibration |
+|---|---|---|---|
+| 이커머스 | 5 | 12.71 | R²=0.369 |
+| 핀테크/결제 | 5 | 11.37 | R²=0.307 |
+| SNS | 5 | 12.66 | R²=0.297 |
+| 인터넷뱅킹 | 5 | 10.37 | R²=0.303 |
+| 비디오/OTT | 5 | 17.69 | R²=0.340 |
+
+### CLI 워크플로우
+
+```sh
+uzys generic-survey <yaml>       # 설계 생성
+uzys generic-simulate <yaml> ... # 응답 시뮬레이션
+uzys generic-analyze <yaml> ...  # 조건부 로짓 + WTP
+uzys generic-market <yaml> ...   # 시장 점유율
+uzys generic-optimize <yaml> ... # 최적 가격
+```
+
+상세 사용법은 `docs/USAGE.md` 참조.
