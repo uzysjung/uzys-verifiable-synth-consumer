@@ -1,0 +1,74 @@
+questions:
+  - id: q1
+    type: wtp
+    text: "각 기능별 지불의향액(WTP)은?"
+    features: ["max_resolution", "simultaneous_streams", "content_library"]
+
+  - id: q2
+    type: feature_importance
+    text: "어떤 기능이 소비자에게 가장 중요한가?"
+
+  - id: q3
+    type: feature_compare
+    text: "8K 화질과 4인 동시시청 중 어떤 것이 더 중요한가?"
+    features: ["max_resolution_8k", "simultaneous_streams_four"]
+
+  - id: q4
+    type: price_sensitivity
+    text: "가격을 올리면 가입률이 어떻게 변하나?"
+    price_points: [0, 9900, 14900, 19900, 24900]
+    focal_product:
+      max_resolution: "4k"
+      simultaneous_streams: "four"
+      content_library: "comprehensive"
+      ad_model: "ad_free"
+
+  - id: q5
+    type: market_share
+    text: "경쟁 서비스 대비 우리 서비스의 점유율은?"
+    focal_product:
+      name: "HealthTube"
+      monthly_fee_krw: 17000
+      max_resolution: "4k"
+      simultaneous_streams: "four"
+      content_library: "comprehensive"
+      ad_model: "ad_free"
+    products:
+      - name: "경쟁사A"
+        monthly_fee_krw: 12000
+        max_resolution: "1080p"
+        simultaneous_streams: "two"
+        content_library: "korean_only"
+        ad_model: "ad_free"
+      - name: "무료광고"
+        monthly_fee_krw: 0
+        max_resolution: "1080p"
+        simultaneous_streams: "one"
+        content_library: "korean_only"
+        ad_model: "ad_supported"
+
+  - id: q6
+    type: optimal_price
+    text: "수익을 최대화하는 최적 가격은?"
+    market_size: 500000
+    focal_product:
+      monthly_fee_krw: 17000
+      max_resolution: "4k"
+      simultaneous_streams: "four"
+      content_library: "comprehensive"
+      ad_model: "ad_free"
+    products:
+      - name: "경쟁사A"
+        monthly_fee_krw: 12000
+        max_resolution: "1080p"
+        simultaneous_streams: "two"
+        content_library: "korean_only"
+        ad_model: "ad_free"
+
+  - id: q7
+    type: adoption_rate
+    text: "20대의 OTT 서비스 채택률은?"
+
+  - id: q8
+    type: qualitative
+    text: "왜 20대 직장인이 이 서비스에 소극적인가?"

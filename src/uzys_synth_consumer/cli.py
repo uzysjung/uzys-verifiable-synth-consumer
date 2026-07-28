@@ -112,6 +112,7 @@ app = typer.Typer(
 )
 
 _err_console = Console(stderr=True)
+_console = Console()
 
 
 def _fail(message: str, exit_code: int = 1) -> None:
@@ -1895,6 +1896,71 @@ def mxl_estimate_cmd(
     console.print(
         "\n[dim]⚠ EXPLORATORY_ONLY — synthetic data, not validated against real survey.[/dim]\n"
     )
+
+
+@app.command(name="ask")
+def ask_cmd(
+    prd_path: Annotated[str, typer.Argument(help="PRD YAML file path")],
+    questions_path: Annotated[str, typer.Argument(help="Questions YAML file path")],
+    respondents: Annotated[int, typer.Option(help="Number of synthetic respondents")] = 200,
+    seed: Annotated[int, typer.Option(help="Random seed")] = 42,
+    json_output: Annotated[bool, typer.Option("--json", help="JSON output")] = False,
+) -> None:
+    """Answer user questions about a service using synthetic consumers.
+
+    Provide a PRD YAML (service description) and a questions YAML (what you
+    want to know). The system runs the CBC pipeline once and routes each
+    question to the appropriate statistical engine.
+    """
+    import yaml as yaml_lib
+
+    from uzys_synth_consumer.ask import (
+        AskError,
+        QuestionItem,
+        ServicePRD,
+        answer_questions,
+    )
+
+    try:
+        with open(prd_path, encoding="utf-8") as f:
+            prd_data = yaml_lib.safe_load(f)
+        prd = ServicePRD(**prd_data)
+
+        with open(questions_path, encoding="utf-8") as f:
+            q_data = yaml_lib.safe_load(f)
+        questions = [QuestionItem(**q) for q in q_data.get("questions", [])]
+
+        if not questions:
+            _fail(f"No questions found in {questions_path}")
+
+        report = answer_questions(prd, questions, n_respondents=respondents, seed=seed)
+
+        if json_output:
+            _console.print_json(report.model_dump_json())
+            return
+
+        _console.print(
+            f"\n[bold cyan]Ask Report: {report.service_name}[/bold cyan]"
+            f"  ({report.category}, {report.n_respondents} respondents)\n"
+        )
+
+        for ans in report.answers:
+            provenance_color = "green" if ans.provenance == "VALIDATED" else "yellow"
+            _console.print(
+                f"[bold]Q: {ans.question_text}[/bold]"
+                f"  [{provenance_color}]({ans.provenance})[/{provenance_color}]"
+            )
+            _console.print(f"  {ans.answer}\n")
+
+        _console.print(
+            f"[dim]EXPLORATORY — {report.n_respondents}명 합성소비자 기반. "
+            f"실제 설문(n≥300) 전까지 참고용.[/dim]\n"
+        )
+
+    except AskError as e:
+        _fail(str(e))
+    except Exception as e:
+        _fail(f"ask failed: {e}")
 
 
 if __name__ == "__main__":
