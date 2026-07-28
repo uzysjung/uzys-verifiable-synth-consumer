@@ -34,11 +34,11 @@
 | 다중 도메인 calibration | `uzys calibrate` | ✅ | 6개 분야 동시 calibration (OTT/이커머스/핀테크/SNS/뱅킹) |
 | CBC 설계 + 시뮬레이션 | `uzys export-survey` / `simulate-responses` / `analyze-responses` | ✅ | 6속성 D-efficient OTT CBC + heterogeneous simulator |
 | CBC 분석 | `uzys market-simulation` / `optimize-price` | ✅ | 점유율 예측 + 수익 최대화 가격 |
-| 범용 CBC 엔진 | `uzys generic-survey` | ✅ | YAML 기반 다중 카테고리 (이커머스/핀테크 round-trip 검증) |
+| 범용 CBC 엔진 | `uzys generic-survey` / `generic-analyze` | ✅ | YAML 기반 다중 카테고리 (이커머스/핀테크 round-trip 검증) |
 | 정성 평가 | `uzys robustness-test` | ✅ (stub) | 5-layer defense. stub 모드만 (API key 없음) |
 | 보고서 | `uzys generate-report` | ✅ | standalone HTML, EXPLORATORY 경고 포함 |
 
-**검증 게이트**: 428 tests, 56 source files, 16 CLI commands, mypy strict, ruff — all green.
+**검증 게이트**: 433 tests, 56 source files, 17 CLI commands, mypy strict, ruff — all green.
 
 ### 구축된 것: KISDI 실제 데이터 기반 calibration (북극성 달성)
 

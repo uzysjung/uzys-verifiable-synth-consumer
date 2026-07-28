@@ -19,6 +19,7 @@ Usage::
 
 from __future__ import annotations
 
+import csv
 import itertools
 from pathlib import Path
 from typing import Any
@@ -35,12 +36,15 @@ __all__ = [
     "GenericDesignConfig",
     "GenericEstimationResult",
     "GenericProfile",
+    "compute_generic_wtp",
     "encode_generic_profile",
     "fit_generic_mnl",
     "generate_generic_design",
     "get_coef_names",
     "load_category_config",
+    "read_generic_responses_csv",
     "simulate_generic_responses",
+    "write_generic_responses_csv",
 ]
 
 
@@ -449,3 +453,86 @@ def fit_generic_mnl(
         n_obs=len(response_lookup),
         category=config.category,
     )
+
+
+# ---------------------------------------------------------------------------
+# WTP computation
+# ---------------------------------------------------------------------------
+
+
+def compute_generic_wtp(
+    result: GenericEstimationResult,
+    config: CategoryConfig,
+) -> dict[str, float]:
+    """Compute willingness-to-pay for each non-price attribute.
+
+    WTP[i] = -coef_i / coef_price, expressed in the price attribute's units.
+
+    Args:
+        result: Fitted estimation result.
+        config: Category configuration (must have a price attribute).
+
+    Returns:
+        Dict mapping attribute name → WTP value.  Returns empty dict if no
+        price attribute is defined.  ``inf`` signals a near-zero price coef.
+    """
+    price_attr = config.price_attr
+    if price_attr is None:
+        return {}
+
+    price_idx = result.coef_names.index(price_attr.name)
+    price_coef = float(result.coef[price_idx])
+    if abs(price_coef) < 1e-10:
+        return {name: float("inf") for name in result.coef_names if name != price_attr.name}
+
+    wtp: dict[str, float] = {}
+    for i, name in enumerate(result.coef_names):
+        if name == price_attr.name:
+            continue
+        wtp[name] = -float(result.coef[i]) / price_coef
+    return wtp
+
+
+# ---------------------------------------------------------------------------
+# Response I/O (CSV)
+# ---------------------------------------------------------------------------
+
+
+def write_generic_responses_csv(
+    responses: list[tuple[str, str, int]],
+    path: str | Path,
+) -> None:
+    """Write generic CBC responses to a CSV file.
+
+    Args:
+        responses: List of ``(respondent_id, task_id, chosen_profile_idx)``.
+        path: Output file path.
+    """
+    p = Path(path)
+    with p.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["respondent_id", "task_id", "chosen_profile_idx"])
+        for rid, tid, chosen in responses:
+            writer.writerow([rid, tid, chosen])
+
+
+def read_generic_responses_csv(path: str | Path) -> list[tuple[str, str, int]]:
+    """Read generic CBC responses from a CSV file.
+
+    The CSV must have columns: respondent_id, task_id, chosen_profile_idx.
+
+    Args:
+        path: Input file path.
+
+    Returns:
+        List of ``(respondent_id, task_id, chosen_profile_idx)`` tuples.
+    """
+    p = Path(path)
+    responses: list[tuple[str, str, int]] = []
+    with p.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            responses.append(
+                (row["respondent_id"], row["task_id"], int(row["chosen_profile_idx"]))
+            )
+    return responses

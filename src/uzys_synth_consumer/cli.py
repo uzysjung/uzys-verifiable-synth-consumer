@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 16 subcommands.
+"""CLI entry point — ``uzys`` command with 17 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -14,6 +14,7 @@ Implementation status (Phase D):
 * ``verify-adoption`` — ✅ implemented (synthetic vs KISDI real adoption)
 * ``calibrate`` — ✅ implemented (multi-domain KISDI coefficient estimation)
 * ``generic-survey`` — ✅ implemented (YAML category → CBC design export)
+* ``generic-analyze`` — ✅ implemented (YAML category → conditional logit + WTP)
 """
 
 from __future__ import annotations
@@ -1404,6 +1405,103 @@ def generic_survey_cmd(
     )
     console.print(f"  → {json_path} ({json_path.stat().st_size:,} bytes)")
     console.print(f"  Params: {config.coef_names()}")
+
+
+@app.command(name="generic-analyze")
+def generic_analyze_cmd(
+    category_yaml: Annotated[
+        Path,
+        typer.Argument(help="Path to category YAML (e.g. config/cbc_categories/ecommerce.yaml)"),
+    ],
+    design_path: Annotated[
+        Path,
+        typer.Argument(help="Path to generic design JSON (from generic-survey)"),
+    ],
+    responses_path: Annotated[
+        Path,
+        typer.Argument(help="Path to response CSV (respondent_id, task_id, chosen_profile_idx)"),
+    ],
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+) -> None:
+    """Analyze generic CBC responses with conditional logit.
+
+    Loads a YAML category config, design JSON, and response CSV, then fits
+    a conditional logit model and prints part-worth estimates with WTP.
+    """
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        compute_generic_wtp,
+        fit_generic_mnl,
+        load_category_config,
+        read_generic_responses_csv,
+    )
+
+    if not category_yaml.exists():
+        _fail(f"Category file not found: {category_yaml}")
+        return
+    if not design_path.exists():
+        _fail(f"Design file not found: {design_path}")
+        return
+    if not responses_path.exists():
+        _fail(f"Response file not found: {responses_path}")
+        return
+
+    config = load_category_config(category_yaml)
+    design = GenericDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    responses = read_generic_responses_csv(responses_path)
+    result = fit_generic_mnl(design, config, responses)
+
+    if as_json:
+        wtp = compute_generic_wtp(result, config)
+        payload: dict[str, Any] = {
+            "category": config.category,
+            "n_responses": result.n_obs,
+            "log_likelihood": result.log_likelihood,
+            "coefficients": result.coef_dict(),
+            "std_errors": result.std_errors.tolist(),
+            "wtp": wtp,
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print(
+        f"\n[bold cyan]Conditional Logit Results[/bold cyan] "
+        f"(category={config.category}, n={result.n_obs})"
+    )
+    console.print(f"  Log-likelihood: {result.log_likelihood:.2f}\n")
+
+    table = Table(title="Part-Worth Estimates", show_lines=False)
+    table.add_column("Attribute", style="cyan", no_wrap=True)
+    table.add_column("Estimate", justify="right")
+    table.add_column("Std. Error", justify="right")
+    table.add_column("Sign", justify="center")
+
+    se = result.std_errors
+    for i, name in enumerate(result.coef_names):
+        est = float(result.coef[i])
+        sign = "[green]+[/green]" if est > 0 else "[red]-[/red]"
+        table.add_row(name, f"{est:+.4f}", f"{se[i]:.4f}", sign)
+
+    console.print(table)
+
+    wtp = compute_generic_wtp(result, config)
+    if wtp:
+        price_attr = config.price_attr
+        unit = price_attr.name if price_attr else "?"
+        wtp_table = Table(title=f"\nWillingness-to-Pay (vs {unit})", show_lines=False)
+        wtp_table.add_column("Attribute", style="cyan", no_wrap=True)
+        wtp_table.add_column("WTP", justify="right")
+
+        for name, value in wtp.items():
+            if value == float("inf"):
+                wtp_table.add_row(name, "[red]N/A[/red]")
+            else:
+                wtp_table.add_row(name, f"{value:+,.2f}")
+
+        console.print(wtp_table)
 
 
 if __name__ == "__main__":

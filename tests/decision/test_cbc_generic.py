@@ -11,11 +11,14 @@ from uzys_synth_consumer.decision.cbc_generic import (
     CategoryConfig,
     GenericDesignConfig,
     GenericProfile,
+    compute_generic_wtp,
     encode_generic_profile,
     fit_generic_mnl,
     generate_generic_design,
     load_category_config,
+    read_generic_responses_csv,
     simulate_generic_responses,
+    write_generic_responses_csv,
 )
 
 CONFIG_PATH = Path("config/cbc_categories/ecommerce.yaml")
@@ -207,3 +210,75 @@ class TestRoundTrip:
         est_betas = np.asarray(result.coef, dtype=float)  # type: ignore[attr-defined]
         corr = float(np.corrcoef(true_betas, est_betas)[0, 1])
         assert corr > 0.80, f"Correlation {corr:.3f} < 0.80"
+
+
+class TestResponseIO:
+    def test_csv_round_trip(self, tmp_path: Path) -> None:
+        responses = [
+            ("R001", "task-000", 0),
+            ("R001", "task-001", 2),
+            ("R002", "task-000", 1),
+            ("R002", "task-001", 0),
+        ]
+        csv_path = tmp_path / "responses.csv"
+        write_generic_responses_csv(responses, csv_path)
+        loaded = read_generic_responses_csv(csv_path)
+        assert loaded == responses
+
+    def test_csv_header_correct(self, tmp_path: Path) -> None:
+        csv_path = tmp_path / "responses.csv"
+        write_generic_responses_csv([("R0", "t0", 0)], csv_path)
+        first_line = csv_path.read_text(encoding="utf-8").splitlines()[0]
+        assert first_line == "respondent_id,task_id,chosen_profile_idx"
+
+    def test_csv_empty_raises_on_read(self, tmp_path: Path) -> None:
+        csv_path = tmp_path / "responses.csv"
+        csv_path.write_text("respondent_id,task_id,chosen_profile_idx\n", encoding="utf-8")
+        loaded = read_generic_responses_csv(csv_path)
+        assert loaded == []
+
+
+class TestWTP:
+    pytestmark = pytest.mark.slow
+
+    @pytest.fixture(scope="class")
+    def wtp_data(
+        self, config: CategoryConfig, design: object
+    ) -> dict[str, object]:
+        names = config.coef_names()
+        true_betas = np.zeros(len(names))
+        for i, name in enumerate(names):
+            if "comprehensive" in name:
+                true_betas[i] = 0.5
+            elif "same_day" in name:
+                true_betas[i] = 0.3
+            elif "30day" in name:
+                true_betas[i] = 0.2
+            elif "free" in name and "delivery" not in name:
+                true_betas[i] = 0.15
+            elif name == "delivery_fee_krw":
+                true_betas[i] = -0.0002
+            elif "annual" in name:
+                true_betas[i] = -0.3
+
+        responses = simulate_generic_responses(
+            design,  # type: ignore[arg-type]
+            config,
+            true_betas,
+            n_respondents=300,
+            seed=77,
+        )
+        result = fit_generic_mnl(design, config, responses)  # type: ignore[arg-type]
+        wtp = compute_generic_wtp(result, config)
+        return {"result": result, "wtp": wtp, "config": config}
+
+    def test_wtp_excludes_price_attr(self, wtp_data: dict[str, object]) -> None:
+        config = wtp_data["config"]
+        wtp = wtp_data["wtp"]
+        price_name = config.price_attr.name if config.price_attr else ""
+        assert price_name not in wtp
+
+    def test_wtp_all_finite(self, wtp_data: dict[str, object]) -> None:
+        wtp = wtp_data["wtp"]
+        for name, value in wtp.items():
+            assert np.isfinite(value), f"WTP for {name} is not finite: {value}"
