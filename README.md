@@ -22,22 +22,39 @@ LLM-persona synthetic-responder papers (see `docs/LIMITATIONS.md`).
 | Phase | State |
 |---|---|
 | Phase 1 — Research (12 deep-research axes) | ✅ complete (`/.omo/ulw-research/20260722-104725/`) |
-| Phase C — Scaffold | ✅ complete |
-| Phase D — Implementation | **8/8 modules ✅ complete** |
-| Phase E — Real data ingestion | ✅ NIA 2025 (7 strata, 15.9 MB, SHA-256 verified) |
-| Phase F — R bridge | ✅ synthpop 1.x wired; S_pMSE=1.0000 on real NIA validation |
+| Phase 2 — Framework (8/8 modules) | ✅ complete |
+| Phase 3 — Data + Calibration | ✅ **NIA 2025 + KISDI 2024** (8,682 panelists, 6 domains) |
+| 북극성 검증 | ✅ **PASS** — OTT MAE=1.4pp (합성 vs KISDI 실제) |
+| Phase 4 — Real survey + MXL | ⏳ CBC 실제 응답 데이터 수집 대기 |
 
-All eight CLI commands are working today:
+16 CLI commands working today:
 
 ```
-uzys research-sources            # survey MDIS/KISDI/KCA/NIA catalog
-uzys download-data               # show per-source download procedure + verify checksums
-uzys validate-raw-data           # validate variable harmonization coverage
-uzys build-population            # load + harmonize + synthpop::syn() — REAL synthesis
-uzys validate-population         # 10-step validation suite (5 of 10 steps; balance pending R)
-uzys evaluate-service            # choice simulator + binary logit + WTP per segment
-uzys robustness-test             # qualitative layer + 5-layer numeric-leak defense
-uzys generate-report             # standalone HTML report with provenance + EXPLORATORY warning
+# Data pipeline
+uzys research-sources            # MDIS/KISDI/KCA/NIA catalog
+uzys download-data               # per-source download procedure + verify checksums
+uzys validate-raw-data           # variable harmonization coverage
+
+# Population
+uzys build-population            # synthpop::syn() — REAL synthesis
+uzys validate-population         # 10-step validation suite
+
+# Choice modeling + CBC
+uzys evaluate-service            # choice simulator + binary logit + WTP
+uzys export-survey               # CBC design → CSV + JSON
+uzys simulate-responses          # CBC response simulation
+uzys analyze-responses           # conditional logit estimation + WTP
+uzys market-simulation           # share-of-preference prediction
+uzys optimize-price              # revenue-maximizing price sweep
+
+# Calibration + verification
+uzys calibrate                   # KISDI multi-domain calibration (6 domains)
+uzys verify-adoption             # synthetic vs KISDI real adoption (VALIDATED)
+uzys generic-survey              # YAML-driven generic CBC design
+
+# Reporting
+uzys robustness-test             # 5-layer numeric-leak defense
+uzys generate-report             # HTML report with provenance + EXPLORATORY warning
 ```
 
 ## Install
@@ -67,21 +84,29 @@ uv run poe typecheck   # mypy strict
 uv run poe test        # pytest
 ```
 
-Current baseline: **251 tests passing**, 45 source files, mypy strict.
+Current baseline: **428 tests passing**, 56 source files, mypy strict.
 
 ## Architecture
 
 ```
 src/uzys_synth_consumer/
-├── cli.py                    # Typer entry — 8 subcommands
+├── cli.py                    # Typer entry — 16 subcommands
 ├── research/                 # ✅ config/data_sources.yaml catalog
 ├── ingestion/                # ✅ config/ingestion_plan.yaml procedures + SHA-256 verify
 ├── harmonization/            # ✅ config/variable_harmonization.yaml mappings
-├── population/               # ✅ NIA loader + harmonization (synthpop R bridge stubbed)
-├── evaluation/               # ⏳ 10-step validation suite (pending data)
-├── decision/                 # ⏳ biogeme MXL choice model (pending data)
-├── llm/                      # ⏳ pydantic-ai Pattern 1 (pending data)
-└── reporting/                # ⏳ HTML/PDF report (pending data)
+├── population/               # ✅ NIA loader + harmonization (synthpop R bridge)
+├── evaluation/               # ✅ 10-step validation suite (5/10 implemented)
+├── decision/                 # ✅ CBC pipeline + KISDI calibration + generic engine
+│   ├── cbc.py                # OTT-specific CBC design (D-efficient)
+│   ├── cbc_response.py       # CBC response simulator (MNL + Gumbel)
+│   ├── cbc_estimator.py      # conditional logit + WTP + market share + price opt
+│   ├── cbc_heterogeneous.py  # individual-attribute CBC simulator (KISDI calibrated)
+│   ├── cbc_generic.py        # YAML-driven generic CBC engine (all categories)
+│   ├── kisdi_calibration.py  # multi-domain calibration (6 service domains)
+│   ├── verify_adoption.py    # synthetic vs KISDI real adoption verification
+│   └── behavioral.py         # 9 NIA behavioral variable encoding
+├── llm/                      # ⏳ pydantic-ai Pattern 1 (stub mode, API key pending)
+└── reporting/                # ✅ HTML report with provenance + EXPLORATORY warning
 
 config/                       # YAML configs (catalog, procedures, mappings, thresholds)
 data/raw/{source}/            # GITIGNORED — raw microdata never enters git

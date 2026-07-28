@@ -6,7 +6,7 @@
 
 **Project**: `uzys-verifiable-synth-consumer` — Verifiable synthetic Korean consumer agent framework.
 **License**: GPL-2.0-only.
-**Stage**: Pre-Alpha. Phase 1 + Phase C + **Phase D 8/8 complete** + Path B + Path C + R bridge. All 8 CLI commands operational.
+**Stage**: Pre-Alpha. Phase 1 + Phase C + **Phase D 8/8 complete** + Path B + Path C + R bridge + CBC survey instrument + **KISDI 2024 calibration (6 domains)** + **북극성 검증 PASS (OTT MAE=1.4pp)**. 16 CLI commands operational. Decision module includes ConceptCard, CBC design/simulate/analyze pipeline, heterogeneous simulator (KISDI calibrated), generic YAML-driven CBC engine, and multi-domain calibration.
 
 ## Core invariant — LLM never produces numerics
 
@@ -26,7 +26,7 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
 | `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
 | `uv run poe typecheck` | – | mypy strict |
-| `uv run poe test` | – | pytest (**251 tests**, all green at HEAD) |
+| `uv run poe test` | – | pytest (**428 tests**, all green at HEAD) |
 | `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
 | `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
 | `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
@@ -35,6 +35,14 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uzys evaluate-service` | ✅ **real** | choice simulator + binary logit + WTP (EXPLORATORY tag) |
 | `uzys robustness-test` | ✅ **real** | qualitative layer + 5-layer numeric defense (stub mode) |
 | `uzys generate-report` | ✅ **real** | HTML report with provenance + EXPLORATORY warning |
+| `uzys export-survey` | ✅ | CBC design → CSV + JSON for platform fielding |
+| `uzys simulate-responses` | ✅ | CBC response simulation (MNL + Gumbel) |
+| `uzys analyze-responses` | ✅ | conditional logit estimation + WTP from responses |
+| `uzys market-simulation` | ✅ | share-of-preference market prediction |
+| `uzys optimize-price` | ✅ | revenue-maximizing price sweep |
+| `uzys verify-adoption` | ✅ **VALIDATED** | synthetic vs KISDI real adoption (MAE=1.4pp PASS) |
+| `uzys calibrate` | ✅ | KISDI multi-domain calibration (6 domains, 8,682 panelists) |
+| `uzys generic-survey` | ✅ | YAML-driven generic CBC design (ecommerce/fintech/etc) |
 
 ## Architectural decisions (load-bearing)
 
@@ -88,11 +96,11 @@ All four must pass before commit.
 | Source | Access | License | Local data |
 |---|---|---|---|
 | MDIS (5 surveys) | ONE-ID login (Korean residency required; user-confirmed working) | 통계법 — no redistribution | none yet |
-| KISDI 한국미디어패널 | Email + purpose, immediate | 공공누리 2유형 | none yet |
+| KISDI 한국미디어패널 | Email + purpose, immediate | 공공누리 2유형 | ✅ 2024 (5 files, 8,682 panelists, 6 domains calibrated) |
 | KCA 소비생활지표 | 10-day application review | Academic only, no redistribution | none yet |
 | NIA 디지털정보격차 | data.go.kr XLSX, immediate | 공공저작물 2유형 (non-commercial) | ✅ 2025 (7 strata, 15.9 MB, verified) |
 
-## Architectural patterns established (Phase D modules 1-3)
+## Architectural patterns established (Phase D modules 1-3, Decision module)
 
 - PEP 593 `Annotated[T, typer.Option(...)]` (Typer 0.27 / Click 8.4+ — avoids ruff B008)
 - `StrEnum` for status enums (Python 3.11+ idiom, ruff UP042)
@@ -101,6 +109,7 @@ All four must pass before commit.
 - Exception chaining pattern: `raise CatalogError(...) from FileNotFoundError(...)`
 - Central `_fail()` helper in `cli.py` for uniform stderr + `typer.Exit(code=1)`
 - File-name convention: `scripts/checksum/{source_id}.sha256` must match canonical source_id from data_sources.yaml
+- CBC design: D-efficient coordinate-descent optimizer (864 full-factorial candidates, 10 restarts, ±25% level balance tolerance per Orme 2010); `generate_cbc_design()` is deterministic with seed
 
 ## Key references (pointers, not copies)
 
@@ -110,6 +119,8 @@ All four must pass before commit.
 - `docs/VALIDATION_PROTOCOL.md` — 10-step validation recipe
 - `docs/DATA_CATALOG.md` — 10 dataset registry + 10-rule governance
 - `docs/LIMITATIONS.md` — 8 EXPLORATORY_ONLY criteria, gaps
+- `docs/CONCEPT_CARD.md` — ConceptCard 3-depth rendering design
+- `docs/CBC_DESIGN.md` — CBC attribute rationale, D-efficient methodology, fielding guide
 - `.omo/ulw-research/20260722-104725/SYNTHESIS.md` — Phase 1 research synthesis (22KB canonical)
 - `.omo/ulw-research/20260722-104725/wave-1-deep-A{1..12}-*.md` — 12 axis digests (~110KB total)
 - `config/data_sources.yaml` — machine-readable source registry
