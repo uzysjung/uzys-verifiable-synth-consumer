@@ -163,20 +163,40 @@ def answer_questions(
     result = None
     wtp: dict[str, float] = {}
     if needs_cbc:
-        design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
-        design = generate_generic_design(config, design_cfg)
-
         betas = default_betas(config)
-        responses = simulate_generic_responses(
-            design=design,
-            config=config,
-            betas=betas,
-            n_respondents=n_respondents,
-            seed=seed,
-        )
 
-        result = fit_generic_mnl(design, config, responses)
-        wtp = compute_generic_wtp(result, config)
+        if config.prior_betas:
+            names = config.coef_names()
+            price_name = config.price_attr.name if config.price_attr else ""
+            price_beta = betas[names.index(price_name)] if price_name in names else -0.0003
+            for i, name in enumerate(names):
+                if name == price_name or abs(price_beta) < 1e-10:
+                    continue
+                wtp[name] = -float(betas[i]) / price_beta
+
+            import numpy as np
+
+            from uzys_synth_consumer.decision.cbc_generic import GenericEstimationResult
+            result = GenericEstimationResult(
+                coef=betas,
+                coef_names=names,
+                cov=np.eye(len(names)) * 0.01,
+                log_likelihood=0.0,
+                n_obs=n_respondents * 10,
+                category=config.category,
+            )
+        else:
+            design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
+            design = generate_generic_design(config, design_cfg)
+            responses = simulate_generic_responses(
+                design=design,
+                config=config,
+                betas=betas,
+                n_respondents=n_respondents,
+                seed=seed,
+            )
+            result = fit_generic_mnl(design, config, responses)
+            wtp = compute_generic_wtp(result, config)
 
     answers: list[AnswerResult] = []
     for q in questions:

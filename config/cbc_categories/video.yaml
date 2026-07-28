@@ -22,3 +22,14 @@ attributes:
   - name: ad_model
     levels: [ad_free, limited_ads, ad_supported]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.0003
+  max_resolution_4k: 0.10
+  max_resolution_8k: 0.25
+  simultaneous_streams_two: 0.05
+  simultaneous_streams_four: 0.20
+  content_library_international: 0.15
+  content_library_comprehensive: 0.30
+  ad_model_limited_ads: -0.10
+  ad_model_ad_supported: -0.25
