@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
+from dotenv import load_dotenv
 from rich.console import Console
 
 if TYPE_CHECKING:
@@ -100,6 +101,8 @@ from uzys_synth_consumer.research import (
     render_catalog_table,
     summary_for_source,
 )
+
+load_dotenv()
 
 app = typer.Typer(
     name="uzys",
