@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ service_name }} — 평가 보고서</title>
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --card: #ffffff;
+            --border: #dee2e6;
+            --text: #212529;
+            --muted: #6c757d;
+            --warning-bg: #fff3cd;
+            --warning-border: #ffe08a;
+            --warning-text: #856404;
+            --green: #28a745;
+            --red: #dc3545;
+            --blue: #007bff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 { font-size: 1.75rem; margin-bottom: 0.25rem; }
+        h2 { font-size: 1.25rem; margin: 1.5rem 0 0.75rem; border-bottom: 2px solid var(--border); padding-bottom: 0.25rem; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+        .warning-banner {
+            background: var(--warning-bg);
+            border: 1px solid var(--warning-border);
+            color: var(--warning-text);
+            border-radius: 8px;
+            padding: 0.75rem 1.25rem;
+            margin: 1rem 0;
+            font-weight: 600;
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.75rem 0;
+            font-size: 0.9rem;
+        }
+        th, td {
+            text-align: left;
+            padding: 0.5rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+        th { background: var(--bg); font-weight: 600; color: var(--muted); text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.5px; }
+        .tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            margin-left: 0.5rem;
+        }
+        .tag-SIMULATED { background: #e3f2fd; color: #1565c0; }
+        .tag-LLM_INFERRED { background: #f3e5f5; color: #7b1fa2; }
+        .tag-OBSERVED { background: #e8f5e9; color: #2e7d32; }
+        .footer {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+        .metric-row { display: flex; gap: 2rem; flex-wrap: wrap; }
+        .metric { text-align: center; }
+        .metric-value { font-size: 1.5rem; font-weight: 700; }
+        .metric-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+        .pass { color: var(--green); font-weight: 600; }
+        .fail { color: var(--red); font-weight: 600; }
+    </style>
+</head>
+<body>
+    <h1>{{ service_name }}</h1>
+    <p style="color: var(--muted);">합성 소비자 서비스 평가 보고서 · Synthetic Consumer Evaluation Report</p>
+
+    <div class="warning-banner">
+        ⚠ EXPLORATORY ONLY — 본 보고서의 모든 수치는 시뮬레이션 기반이며, 실제 구매 데이터로 검증되지 않았습니다.
+        매출 예측이나 투자 근거로 사용을 금지합니다.
+    </div>
+
+    <div class="card">
+        <h2>개요</h2>
+        <div class="metric-row">
+            <div class="metric">
+                <div class="metric-value">{{ provenance.evidence_level }}</div>
+                <div class="metric-label">Evidence Level</div>
+            </div>
+            {% if provenance.n_eff is not none %}
+            <div class="metric">
+                <div class="metric-value">{{ "%.0f"|format(provenance.n_eff) }}</div>
+                <div class="metric-label">n_eff</div>
+            </div>
+            {% endif %}
+            {% if provenance.design_effect is not none %}
+            <div class="metric">
+                <div class="metric-value">{{ "%.3f"|format(provenance.design_effect) }}</div>
+                <div class="metric-label">Design Effect</div>
+            </div>
+            {% endif %}
+        </div>
+        {% if provenance.data_sources %}
+        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted);">
+            Data sources: {{ provenance.data_sources | join(", ") }}
+        </p>
+        {% endif %}
+    </div>
+
+    {% for artifact in artifacts %}
+    <div class="card">
+        <h2>
+            {{ artifact_titles[artifact.artifact_type] }}
+            <span class="tag tag-{{ artifact.evidence_tag }}">{{ artifact.evidence_tag }}</span>
+        </h2>
+        <table>
+            <tbody>
+            {% for key, value in artifact.summary.items() %}
+                <tr>
+                    <th>{{ key }}</th>
+                    <td>{{ value }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if artifact.artifact_type == "decision" %}
+        {% set predictions = artifact_raw[artifact.artifact_type].get("predictions", []) %}
+        {% if predictions %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Segment</th>
+                    <th>N</th>
+                    <th>P(signup)</th>
+                    <th>P(paid)</th>
+                    <th>WTP/feature (KRW)</th>
+                    <th>Brier</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for pred in predictions %}
+                <tr>
+                    <td>{{ pred.segment_label }}</td>
+                    <td>{{ "{:,}".format(pred.n_consumers) }}</td>
+                    <td>{{ "%.3f"|format(pred.p_signup) }}</td>
+                    <td>{{ "%.3f"|format(pred.p_paid) }}</td>
+                    <td>{{ "{:,.0f}".format(pred.wtp_point_krw) if pred.wtp_point_krw else "—" }}</td>
+                    <td>{{ "%.4f"|format(pred.brier_score) if pred.brier_score else "—" }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+        {% endif %}
+        {% if artifact.artifact_type == "qualitative" %}
+        {% set responses = artifact_raw[artifact.artifact_type].get("responses", []) %}
+        {% if responses %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Segment</th>
+                    <th>Trial Intent</th>
+                    <th>Comprehension</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for resp in responses %}
+                <tr>
+                    <td>{{ resp.segment_label }}</td>
+                    <td><strong>{{ resp.trial_intent }}</strong></td>
+                    <td>{{ resp.comprehension[:80] }}...</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">
+            Defense layers: {{ artifact.summary.get("defense_layers_applied", "—") }}
+        </p>
+        {% endif %}
+        {% endif %}
+        {% if artifact.artifact_type == "validation" %}
+        {% set steps = artifact_raw[artifact.artifact_type].get("steps", []) %}
+        {% if steps %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Step</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for step in steps %}
+                <tr>
+                    <td>{{ step.step_id }}</td>
+                    <td>
+                        {% if step.status == "passed" %}<span class="pass">{{ step.status }}</span>
+                        {% elif step.status == "failed" %}<span class="fail">{{ step.status }}</span>
+                        {% else %}<span style="color: var(--muted);">{{ step.status }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="footer">
+        <p>Generated: {{ provenance.generated_at }} · Code version: {{ provenance.code_version }} · Schema: {{ schema_version }}</p>
+        <p>License: GPL-2.0-only · This report was produced by uzys-verifiable-synth-consumer</p>
+    </div>
+</body>
+</html>

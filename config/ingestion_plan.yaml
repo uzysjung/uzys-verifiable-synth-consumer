@@ -1,0 +1,108 @@
+# Per-source ingestion procedures.
+#
+# This file is the source of truth for how to acquire raw microdata from each
+# of the four Korean official sources surveyed in Phase 1 (A1-A4). It is read
+# by `uzys download-data` and rendered as a manual procedure — none of the
+# sources support autonomous bulk download (all require portal authentication
+# and at least one requires a 10-business-day review).
+#
+# Per A10 governance (config/data_sources.yaml::common):
+#   - Raw microdata MUST NOT be committed to git
+#   - Only download scripts, checksums, and this metadata are version-controlled
+#   - Contributors run `uzys download-data --verify` locally before committing
+#     derived synthetic data
+#
+# Field semantics:
+#   destination_dir : relative to repo root, gitignored; data lands here
+#   auth_required   : whether manual portal login is required
+#   script_path     : bash template under scripts/ingestion/ for partial automation
+#   steps           : ordered manual procedure (rendered as a checklist)
+#     order              : 1-based
+#     description        : human-readable action
+#     url                : direct portal deep link when applicable
+#     expected_duration  : "instant", "<10 min", "10 business days", etc.
+
+procedures:
+  mdis:
+    destination_dir: "data/raw/mdis"
+    auth_required: true
+    script_path: "scripts/ingestion/mdis.sh"
+    steps:
+      - order: 1
+        description: "ONE-ID 회원가입 (KOSIS 통합회원, 한국 휴대폰 or I-PIN 필수)"
+        url: "https://kosis.kr/oneid/cmmn/login/MemberType.do?SYS_CD=M"
+        expected_duration: "<10 min"
+      - order: 2
+        description: "MDIS 포털 로그인 → 주제별/기관별 데이터 카탈로그 진입"
+        url: "https://mdis.kostat.go.kr"
+        expected_duration: "instant"
+      - order: 3
+        description: "데이터셋 선택 (예: 인구주택총조사 2% 표본, 가계동향조사, 가계금융복지조사, 사회조사, 생활시간조사)"
+        url: "https://mdis.kostat.go.kr/ofrData/selectClsOfrData.do?curMenuNo=UI_POR_P9210"
+        expected_duration: "<5 min"
+      - order: 4
+        description: "활용목적서 작성 + 결약 (통계법 시행령 제48조 위반 시 3년 징역 또는 ₩10M 벌금)"
+        expected_duration: "<10 min"
+      - order: 5
+        description: "다운로드 (최대 2회, 첫 다운로드 후 7일 내 만료) → data/raw/mdis/{year}/ 로 이동"
+        expected_duration: "<30 min"
+
+  kisdi_media_panel:
+    destination_dir: "data/raw/kisdi_media_panel"
+    auth_required: true
+    script_path: "scripts/ingestion/kisdi.sh"
+    steps:
+      - order: 1
+        description: "KISDI 한국미디어패널 회원가입 (이메일 인증)"
+        url: "https://stat.kisdi.re.kr"
+        expected_duration: "<10 min"
+      - order: 2
+        description: "학술 목적 이메일 신청 (use-purpose consent popup 통과)"
+        url: "https://stat.kisdi.re.kr/kor/contents/ContentsList.html?sub_div=D&subject=MICRO10"
+        expected_duration: "instant"
+      - order: 3
+        description: "데이터셋 선택 (가구/개인/다이어리 세로/다이어리 가로/통합 — 5 components × 16년 2010-2025)"
+        url: "https://stat.kisdi.re.kr/kor/dataset/rdssListPage.html?menuId=2010135&rootId=2010002"
+        expected_duration: "<5 min"
+      - order: 4
+        description: "포맷 선택 (SPSS .sav / Stata .dta (13 호환) / CSV) → 다운로드 → data/raw/kisdi_media_panel/{year}/ 로 이동"
+        expected_duration: "<30 min"
+
+  kca_consumer_indicators:
+    destination_dir: "data/raw/kca_consumer_indicators"
+    auth_required: true
+    script_path: "scripts/ingestion/kca.sh"
+    steps:
+      - order: 1
+        description: "한국소비자원 데이터신청 포털 접속 (회원가입 + 로그인)"
+        url: "https://www.kca.go.kr/home/sub.do?menukey=6104"
+        expected_duration: "<10 min"
+      - order: 2
+        description: "데이터셋 선택: 소비생활지표_CLI (2013-2025 홀수년), 소비자시장평가지표_KCMEI (2015-2024), 소비자역량지수_CEI (2014/2018/2022)"
+        url: "https://www.kca.go.kr/home/sub.do?menukey=6171"
+        expected_duration: "<5 min"
+      - order: 3
+        description: "활용계획서 제출 (학술 및 정책연구 목적 ONLY — 상업적 이용 불가)"
+        expected_duration: "<30 min"
+      - order: 4
+        description: "KCA 내부 심사 대기 (영업일 10일 이내 이메일 결정 통보)"
+        expected_duration: "10 business days"
+      - order: 5
+        description: "승인 시 Excel 또는 SPSS 파일 이메일 전송 → data/raw/kca_consumer_indicators/{indicator}/{year}/ 로 저장"
+
+  nia_digital_divide:
+    destination_dir: "data/raw/nia_digital_divide"
+    auth_required: false  # data.go.kr 공공저작물 — 회원가입 권장하지만 비회원 다운로드 가능
+    script_path: "scripts/ingestion/nia.sh"
+    steps:
+      - order: 1
+        description: "data.go.kr 데이터셋 페이지 접속 (공공저작물 제2유형, 상업적 이용 금지)"
+        url: "https://www.data.go.kr/data/15038422/fileData.do"
+        expected_duration: "instant"
+      - order: 2
+        description: "파일 다운로드 (XLSX, 코드북 포함) → data/raw/nia_digital_divide/{year}/ 로 이동"
+        expected_duration: "<5 min"
+      - order: 3
+        description: "(선택) MDIS 인가용으로 추가 확보 필요 시 RAS 원격접근 신청 (₩80만원/년)"
+        url: "https://mdis.kostat.go.kr"
+        expected_duration: "별도 협의"

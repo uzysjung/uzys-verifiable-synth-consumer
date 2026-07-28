@@ -1,0 +1,24 @@
+category: mobile
+description: "모바일 통신 요금제 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 35000, 65000]
+    type: numeric
+    is_price: true
+
+  - name: data_allowance
+    levels: [3gb, unlimited_slow, unlimited_5g]
+    type: categorical
+
+  - name: speed_class
+    levels: [lte_only, 5g_standard, 5g_premium]
+    type: categorical
+
+  - name: family_discount
+    levels: [none, dual, family_5]
+    type: categorical
+
+  - name: roaming
+    levels: [none, asia_pack, global]
+    type: categorical

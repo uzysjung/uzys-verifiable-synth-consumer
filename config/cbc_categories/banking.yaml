@@ -1,0 +1,24 @@
+category: banking
+description: "인터넷 뱅킹 / 모바일 뱅킹 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 1000, 2000]
+    type: numeric
+    is_price: true
+
+  - name: transfer_limit
+    levels: [limit_1m_per_day, limit_5m_per_day, unlimited]
+    type: categorical
+
+  - name: security
+    levels: [sms_otp, biometric, fido_cert]
+    type: categorical
+
+  - name: rewards
+    levels: [none, points_1pct, cashback_2pct]
+    type: categorical
+
+  - name: bank_integration
+    levels: [single_bank, multi_bank, all_banks]
+    type: categorical

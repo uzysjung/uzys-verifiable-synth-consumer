@@ -1,0 +1,178 @@
+[project]
+name = "uzys-verifiable-synth-consumer"
+version = "0.1.0"
+description = "Verifiable synthetic Korean consumer agent framework for scalable behavior simulation and market research"
+readme = "README.md"
+license = { text = "GPL-2.0-only" }
+requires-python = ">=3.12"  # biogeme 3.3.3 requires >=3.12
+authors = [{ name = "uzys" }]
+keywords = ["synthetic-data", "korean", "consumer-research", "survey-statistics", "llm-agents"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
+
+# Core runtime dependencies (verified actively maintained 2026-07)
+dependencies = [
+    # --- Data stack ---
+    "polars>=1.43.0",          # DataFrame, lazy exec, type-safe
+    "fastexcel>=0.12",         # XLSX reader (Rust calamine) — required by polars read_excel for .xlsx
+    "pyarrow>=25.0.0",         # Columnar format, schema
+    "duckdb>=1.5.4",           # In-process OLAP on Parquet
+
+    # --- Schema & validation ---
+    "pydantic>=2.13.4",        # Type-safe schemas, JSON Schema gen
+    "pydantic-ai>=0.0.20",     # LLM agent framework (Pattern 1 architecture)
+
+    # --- Survey statistics (Python is weak here; bridge to R for full design-aware inference) ---
+    "statsmodels>=0.14.6",     # GREG calibration, regression w/ weights
+    "scikit-learn>=1.9.0",     # brier_score_loss, log_loss (replaces abandoned properscoring)
+    "scipy>=1.15.0",           # KS test, chi-square, Wasserstein
+    "xskillscore>=0.0.29",     # CRPS (replaces abandoned properscoring)
+
+    # --- Discrete choice models (A9) ---
+    "biogeme>=3.3.3",          # Mixed Logit, MNL, MXL, Bayesian (PyMC backend)
+
+    # --- CLI ---
+    "typer>=0.27.0",           # CLI framework (0.26+ vendored Click — pin >=0.27)
+    "rich>=13.0",              # Pretty terminal output (Typer dep)
+
+    # --- Configuration ---
+    "pyyaml>=6.0",             # YAML config files
+    "python-dotenv>=1.0",      # .env loading
+
+    # --- LLM providers (Pydantic AI is model-agnostic; install provider packages as needed) ---
+    "openai>=1.50",            # OpenAI provider
+    "anthropic>=0.40",         # Anthropic provider
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-regressions>=2.11.0",  # Snapshot testing for distributions
+    "hypothesis>=6.158.0",         # Property-based testing for invariants
+    "syrupy>=5.5.0",               # Snapshot testing alternative
+    "pytest-cov>=5.0",
+    "ruff>=0.6.0",                 # Linting + formatting
+    "mypy>=1.10",                  # Type checking
+    "types-PyYAML>=6.0",           # Mypy stubs for PyYAML
+    "poethepoet>=0.48.0",          # Task runner (Poe the Poet; dist name has no space)
+    "ipython>=8.27",               # REPL for exploration
+]
+rbridge = [
+    "rpy2>=3.5",                   # R bridge for synthpop/simPop/survey packages
+]
+datascience = [
+    "jupyterlab>=4.2",
+    "matplotlib>=3.9",
+    "plotly>=5.24",
+    "seaborn>=0.13",
+]
+
+[project.urls]
+Homepage = "https://github.com/uzys/uzys-verifiable-synth-consumer"
+Repository = "https://github.com/uzys/uzys-verifiable-synth-consumer"
+Documentation = "https://github.com/uzys/uzys-verifiable-synth-consumer/tree/main/docs"
+
+[project.scripts]
+uzys = "uzys_synth_consumer.cli:app"
+
+# ============================================================
+# Tooling configuration
+# ============================================================
+
+[tool.poe.tasks]
+# Per A12 + project PRD Section 9 CLI list
+research-sources = { cmd = "python -m uzys_synth_consumer.scripts.research_sources", help = "Survey MDIS/KISDI/KCA/NIA catalog and refresh metadata" }
+download-data = { cmd = "python -m uzys_synth_consumer.scripts.download_data", help = "Download via scripts/ingestion/, verify checksum" }
+validate-raw-data = { cmd = "python -m uzys_synth_consumer.scripts.validate_raw", help = "Schema + checksum + sample-size validation" }
+build-population = { cmd = "python -m uzys_synth_consumer.scripts.build_population", help = "Synthetic population via synthpop/simPop weighted synthesis" }
+validate-population = { cmd = "python -m uzys_synth_consumer.scripts.validate_population", help = "10-step validation suite (TVD, KS, pMSE, n_eff, stability)" }
+evaluate-service = { cmd = "python -m uzys_synth_consumer.scripts.evaluate_service", help = "Choice model + qualitative LLM evaluation" }
+robustness-test = { cmd = "python -m uzys_synth_consumer.scripts.robustness_test", help = "5-seed x 2-model x 3-prompt stability battery" }
+generate-report = { cmd = "python -m uzys_synth_consumer.scripts.generate_report", help = "HTML/PDF report generation" }
+
+lint = "ruff check ."
+format = "ruff format ."
+typecheck = "mypy src/"
+test = "pytest"
+test-cov = "pytest --cov=src --cov-report=html"
+clean = "rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov dist build *.egg-info"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "--strict-markers --tb=short -ra"
+testpaths = ["tests"]
+markers = [
+    "statistical: marks tests that verify statistical properties (TVD, KS, pMSE)",
+    "integration: marks tests that require real data ingestion",
+    "slow: marks tests that take >10s (multi-seed stability, MXL fit)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", "reports", ".omo"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "RUF", # ruff-specific
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "E501",  # line length handled by formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]  # assert statements OK in tests
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = false  # Pydantic AI decorators
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["biogeme.*", "rpy2.*", "pydantic_ai.*", "scipy.*", "sklearn.*", "statsmodels.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uzys_synth_consumer"]

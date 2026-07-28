@@ -1,0 +1,159 @@
+# Example service brief for the synthetic consumer evaluation system.
+# This file is consumed by `uzys evaluate-service` to generate a service
+# evaluation report. Copy this template, fill in the service details,
+# and commit to inputs/service_brief.<service-name>.yaml.
+#
+# Per project METHODOLOGY: the LLM produces ONLY the qualitative layer
+# (rationales, themes). All WTP / adoption probabilities are computed
+# by the statistical decision layer (biogeme MXL). Do NOT put numeric
+# expected-revenue or adoption-rate estimates in this file.
+
+service_name: "예시 OTT 서비스"
+service_category: "SVOD"  # SVOD | AVOD | TVOD | productivity_saas | platform | commerce | subscription
+target_population:
+  description: "만 19세 이상 한국 인터넷 이용자"
+  segments:
+    - key: "young_adult"
+      label: "2030 직장인"
+      filter: { age_min: 19, age_max: 39, employment: ["employed", "self_employed"] }
+    - key: "family_household"
+      label: "자녀가구"
+      filter: { household_type: ["couple_with_children", "single_parent"] }
+
+problem_statement: |
+  기존 OTT 서비스는 한국 사용자에게 3가지 문제를 준다:
+  1. 다중 구독으로 인한 월 평균 5만원 이상 지출 부담
+  2. 자녀와 성인 콘텐츠 분리 불가 (통합 계정 강제)
+  3. 한국 콘텐츠(드라마/예능) 신작 discovery의 어려움
+
+value_proposition: |
+  가족 프로필 분리 + 한국 콘텐츠 중심 추천 + 구독 통합 관리를 제공하는
+  통합 OTT 플랫폼. 월 9,900원 단일 요금.
+
+main_features:
+  - id: "profile_split"
+    label: "최대 5개 사용자 프로필 (자녀 보호 모드 포함)"
+    category: "feature"
+  - id: "korean_content_first"
+    label: "한국 드라마/예능 우선 추천 (top-N 리스팅)"
+    category: "feature"
+  - id: "subscription_bundle"
+    label: "타 OTT 구독 통합 관리 대시보드"
+    category: "feature"
+  - id: "4k_dolby_atmos"
+    label: "4K UHD + Dolby Atmos 지원"
+    category: "feature"
+  - id: "no_ads"
+    label: "광고 없는 시청 경험"
+    category: "feature"
+
+current_alternatives:
+  - service: "넷플릭스"
+    typical_price_krw: 17000
+    strengths: ["글로벌 콘텐츠", "독점 오리지널"]
+    weaknesses: ["한국 콘텐츠 부족", "높은 가격"]
+  - service: "티빙"
+    typical_price_krw: 14000
+    strengths: ["한국 콘텐츠 방대", "스포츠 독점"]
+    weaknesses: ["자녀 프로필 제한", "광고형 있음"]
+  - service: "디즈니+"
+    typical_price_krw: 11000
+    strengths: ["디즈니/마블/스타워즈 독점", "저렴"]
+    weaknesses: ["한국 콘텐츠 부족"]
+
+price_and_plan:
+  base_plan:
+    name: "표준"
+    monthly_krw: 9900
+    billing_cycle: "monthly"
+    trial_days: 14
+  annual_plan:
+    name: "연간 (20% 할인)"
+    annual_krw: 95000   # 약 7,920원/월
+    billing_cycle: "annual"
+    trial_days: 14
+
+onboarding_steps:
+  - "이메일 가입 + 휴대폰 본인인증"
+  - "결제 수단 등록 (14일 무료 체험 시작)"
+  - "최대 5개 프로필 생성 + 자녀 보호 PIN 설정 (선택)"
+  - "초기 취향 설문 (장르 5개 선택)"
+  - "첫 추천 콘텐츠 시청 유도"
+
+expected_usage:
+  frequency_options: ["daily", "few_per_week", "weekly", "monthly", "rare"]
+  session_duration_options: ["under_30min", "30min_1hr", "1hr_2hr", "2hr_plus"]
+
+required_permissions:
+  - "이메일 주소"
+  - "결제 수단 (신용카드 / 계좌)"
+  - "시청 이력 (추천용, 선택)"
+  - "기기 정보 (동시 시청 제한)"
+
+personal_data_collected:
+  - "이메일, 이름"
+  - "결제 정보 (PCI-DSS 준수, 카드번호 저장 안함)"
+  - "시청 이력"
+  - "기기 정보 (IP, 디바이스 유형)"
+
+trust_signals:
+  - "공식 KS X ISO/IEC 27001 인증"
+  - "KISA 정보보호관리체계(ISMS-P) 인증"
+  - "개인정보처리방침 PIAA (Privacy Impact Assessment) 게시"
+  - "월간 투명성 보고서 발행"
+
+switching_cost:
+  time_to_migrate_hours: 1.5
+  friction_points:
+    - "기존 OTT 해지 필요"
+    - "시청 이력 이전 불가 (처음부터)"
+    - "가족 구성원에게 새 앱 설치 요구"
+
+distribution_channel:
+  - "iOS App Store"
+  - "Google Play"
+  - "Web (브라우저 시청)"
+  - "Smart TV (삼성/LG/Tizen/WebOS)"
+
+service_mockup_or_url: null  # 또는 "https://example.com/mockup.png"
+
+# decision_to_make: 프로젝트가 이 service_brief로 답해야 할 질문들
+decision_to_make:
+  - "무료 가입 의향 비율 (전체 / 세그먼트별)"
+  - "유료 전환 의향 (P(paid | signup))"
+  - "월 9,900원 가격에 대한 수용도"
+  - "핵심 기능 우선순위 (conjoint part-worths)"
+  - "전환 장벽 top-3 (정성적)"
+  - "주요 거부 요인 (정성적)"
+  - "예상 이용 빈도 분포"
+
+# 이하 필드는 평가 결과로 채워짐 (통계 + LLM 계층)
+# evaluate-service CLI 실행 시 _evaluated.yaml 로 병합 저장
+evaluation_metadata:
+  evidence_level: "EXPLORATORY_ONLY"  # VALIDATED_DECISION | EXPLORATORY_ONLY | INSUFFICIENT_EVIDENCE
+  validation_status: "PENDING"
+  notes: |
+    실제 선택 데이터(RP) 없음 — 모든 채택 확률은 stated-preference 기반 추정.
+    Phase 2에서 실제 서비스 런칭 후 행동 데이터 확보 시 VALIDATED_DECISION 승급 가능.
+
+
+# concept_card_overlay: ServiceConceptCard.from_brief() 가 소비하는 정성 오버레이.
+# service_brief 의 정체성(service_name, category, price)은 그대로 상속하고,
+# 이 오버레이는 한 줄 요약 / 비전 / 해결 문제 / 차별점 / 런칭 맥락만 추가한다.
+# 숫자 가격/확률/전환율은 절대 이 섹션에 두지 않는다 — 통계 엔진 전용.
+concept_card_overlay:
+  one_liner: "한국 콘텐츠 우선 추천과 자녀 프로필 분리를 제공하는 통합 OTT"
+  vision: |
+    한국 시청자가 겪는 다중 구독 비용 부담과 자녀/성인 콘텐츠 혼재 문제를
+    단일 월 정액 요금제로 해결한다. 한국 드라마와 예능을 우선 추천하면서
+    자녀 보호 프로필을 분리하고, 가족 전체의 OTT 구독을 한곳에서 관리한다.
+  problem_addressed:
+    - "다중 OTT 구독으로 인한 월 평균 5만원 이상 지출 부담"
+    - "자녀와 성인 콘텐츠가 섞여 있는 통합 계정 강제"
+    - "한국 드라마/예능 신작 discovery의 어려움"
+  differentiators:
+    - "한국 드라마/예능 우선 추천 (top-N 리스팅)"
+    - "최대 5개 사용자 프로필 + 자녀 보호 모드 기본 지원"
+    - "타 OTT 구독 통합 관리 대시보드"
+    - "광고 없는 시청 경험, 단일 요금제"
+  launch_context: "2025년 하반기 한국 시장 우선 런칭, 이후 동남아 확장 검토"

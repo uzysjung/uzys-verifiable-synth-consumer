@@ -1,0 +1,24 @@
+category: gaming
+description: "게임 구독 / 클라우드 게임 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 8900, 16900]
+    type: numeric
+    is_price: true
+
+  - name: game_library
+    levels: [indie_only, aaa_mix, premium_all]
+    type: categorical
+
+  - name: resolution
+    levels: [1080p_30fps, 1440p_60fps, 4k_60fps]
+    type: categorical
+
+  - name: multiplayer
+    levels: [solo, co_op, full_online]
+    type: categorical
+
+  - name: platform
+    levels: [mobile_only, pc_console, cross_platform]
+    type: categorical

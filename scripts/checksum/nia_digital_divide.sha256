@@ -1,0 +1,17 @@
+# SHA-256 checksums for NIA 디지털정보격차 실태조사 raw data.
+# Format: <64-hex-sha256>  <path-relative-to-data/raw/nia_digital_divide/>
+#
+# All 7 stratum files from the 2025 release (end-of-2025 데이터, published
+# 2026-03-26 by MSIT / 2026-03-27 by NIA board). Source:
+# https://www.data.go.kr/data/15038422/fileData.do
+#
+# License: 공공저작물 제2유형 (출처표시, 상업적 이용금지)
+# Citation mandatory per config/data_sources.yaml::common.citation_required
+
+4ef6323c36996d22ee47aaccdbbc501be99c0df4481e3edc71a44427f65fd814  2025/2025_01_general_public.xlsx
+1cca3f5747490eccc2a19f3aa615f4f3e44b5f6a1a645b7769e6367518898968  2025/2025_02_farmers_fishers.xlsx
+baa20c32712e45934a3ae03f2858c02c40b12ab3536c3ab105c9fe3b970a88d5  2025/2025_03_disabled.xlsx
+f6106fd5a076b2af1134467cec3b4a90369e5d323c19c07b1fc64c91a1324f28  2025/2025_04_low_income.xlsx
+a5751e64d43b86e6e9a8d6a50606f01ce057f5c3eac375be037724424d59d607  2025/2025_05_north_korean_defectors.xlsx
+f93f2f7bbe20fef8d1c3ec3045d3e4789b3e57066b5004c70f4df58f53aa659c  2025/2025_06_marriage_immigrants.xlsx
+0ef1a0049e9e8a25505377e096b8d042f21c751162f2742ec7336d717da1383d  2025/2025_07_elderly.xlsx

@@ -1,0 +1,272 @@
+# Data sources configuration.
+# Each entry documents a Korean official microdata source per A1-A4 research.
+# Per governance Rule 1 (A10): raw data MUST NOT enter git.
+# Only download scripts + checksums + this metadata are committed.
+
+sources:
+  # ============================================================
+  # MDIS — MicroData Integration Service (통계청 / 국가데이터처)
+  # ============================================================
+  mdis:
+    description: "국가통계 마이크로데이터 통합서비스 (Statistics Korea Microdata)"
+    operator: "국가데이터처 (MDS), 운영: 한국통계진흥원 (KSPI)"
+    portal_urls:
+      kr: "https://mdis.kostat.go.kr"
+      mods: "https://mdis.mods.go.kr"
+      en: "https://mdis.kostat.go.kr/eng/"
+    catalog_by_topic: "https://mdis.kostat.go.kr/ofrData/selectClsOfrData.do?curMenuNo=UI_POR_P9210"
+    catalog_by_agency: "https://mdis.kostat.go.kr/ofrData/selectOrgOfrData.do?curMenuNo=UI_POR_P9220"
+    publication_schedule: "https://mdis.kostat.go.kr/schedul/ofrScheduleMainList.do?curMenuNo=UI_POR_P9011"
+    license_terms: "https://mdis.kostat.go.kr/pageLink.do?link=content/SISMN060600&curMenuNo=UI_POR_P9040"
+    user_compliance: "https://mdis.kostat.go.kr/doi/doiInfo.do?curMenuNo=UI_POR_P9003"
+    access_tiers:
+      public_use:
+        cost: "free"
+        approval: "instant (login only)"
+        data_level: "SDC-processed, no PII"
+      online_analysis:
+        cost: "free"
+        approval: "instant"
+      ras:  # Remote Access Service
+        cost: "paid (₩20K/MB+)"
+        approval: "manual review"
+      sdc_rdc:  # Statistics Data Center, in-person
+        cost: "paid"
+        approval: "manual + 보안서약서"
+    authentication:
+      system: "ONE-ID (KOSIS 통합회원)"
+      register_url: "https://kosis.kr/oneid/cmmn/login/MemberType.do?SYS_CD=M"
+      requires_korean_residency: true  # 휴대폰 or I-PIN, bound to RRN-equivalent
+    license_summary:
+      statutory_basis: "통계법 시행령 제48조 + 국가통계 자료제공 및 이용에 관한 규정 제17조"
+      forbidden:
+        - "허위 작성 신청서"
+        - "개별자료 누설"
+        - "통계목적 외 사용"
+        - "사용 후 미파기"
+        - "무단 공유·복제, 목적 외 재활용"
+      redistribution_allowed: false
+      penalty: "통계법 Art 39 + 41(3) — 최대 3년 징역 또는 ₩10M 벌금"
+      citation_format: "DOI 10.23333/PN.xxxxx (공공용) / 10.23333/RN.xxxxx (인가용)"
+    download_limit: "최대 2회, 첫 다운로드 후 7일 내 만료"
+    contact: "mdis.kspi@gmail.com / 02-3457-9771 (가구), 9775 (인구)"
+    user_empirical_status:
+      login_working: true  # USER-CONFIRMED 2026-07-22 via Chrome
+    surveys:
+      - id: "인구주택총조사"
+        english_name: "Population and Housing Census"
+        latest_year: 2024
+        cadence: "전수 annual, 표본 quinquennial"
+        sample_size: "전수 ~20M HH / 표본 ~5M HH (20% EAs)"
+        files: ["1%/2% 표본 (가구주택/인구)", "전수 (가구/인구/주택)", "패널 2017-2024"]
+        weights: "설계 가중값 + 사후층화; 2% sample weight ~50/HH"
+        catalog_url: "https://mdis.mods.go.kr/infoData/detailData.do?statsConfmNo=101001"
+      - id: "가계동향조사"
+        english_name: "Household Trends Survey (HIES)"
+        latest_year: 2024
+        cadence: "quarterly + annual"
+        sample_size: "900 조사구 × 8 가구 = 7,200 목표 가구/월"
+        design: "층화 2단 집락추출; 27 설계층; rotation 6-6-6"
+        weights: "설계 + 무응답(logistic) + 사후층화 (HH size × HH head age)"
+      - id: "가계금융복지조사"
+        english_name: "Survey of Household Finances and Living Conditions (SHFLC)"
+        latest_year: 2024
+        cadence: "annual"
+        sample_size: "2만여 표본가구 (~20,000)"
+        design: "층화 2단; 설계층 60; 5-fold rotating panel"
+        designated_statistic: "930001 (mandatory response)"
+        weights: "설계 + 이동가구 비조정 + 무응답 + 가구원수×가구주연령 비조정 + 사후층화 + Outlier 조정 + 연동그룹별 합보정 + 통합가중값"
+      - id: "사회조사"
+        english_name: "Social Survey"
+        latest_year: 2025
+        cadence: "annual (5 rotating modules)"
+        sample_size: "~5,000-6,000 HH / ~13,000 individuals (verify post-login)"
+      - id: "생활시간조사"
+        english_name: "Time Use Survey (KTUS)"
+        latest_year: 2024
+        cadence: "quinquennial"
+        sample_size: "12,750 HH / ~25,000 individuals aged 10+"
+        design: "2-day time diary, 10-min interval coding"
+
+  # ============================================================
+  # KISDI — 한국미디어패널 (Korea Media Panel Survey)
+  # ============================================================
+  kisdi_media_panel:
+    description: "한국미디어패널조사 (Korea Media Panel Survey, KMP/KMPS)"
+    operator: "정보통신정책연구원 (KISDI), ICT데이터허브"
+    portal_url: "https://stat.kisdi.re.kr"
+    catalog_url: "https://stat.kisdi.re.kr/kor/contents/ContentsList.html?sub_div=D&subject=MICRO10"
+    item_download_url: "https://stat.kisdi.re.kr/kor/dataset/rdssListPage.html?menuId=2010135&rootId=2010002"
+    questionnaire_url: "https://stat.kisdi.re.kr/kor/contents/ContentsList.html?sub_div=S&subject=SURV"
+    codebook_url: "https://stat.kisdi.re.kr/kor/contents/ContentsList.html?sub_div=U&subject=USER"
+    english_overview: "https://stat.kisdi.re.kr/kor/contents/ContentsList.html?sub_div=E&subject="
+    kosis_table: "https://stat.kisdi.re.kr/statHtml/statHtml.do?orgId=405&tblId=DT_405001_H031"
+    latest_year: 2025
+    cadence: "annual since 2010"
+    sample_size:
+      households: 3956  # 2025 16차년도
+      individuals: 8411
+    target_population: "만 6세 이상 가구원, 전국 17 시도"
+    design:
+      method: "층화 2단 PPS 계통추출"
+      strata: 56  # 28 × 2 (시도 + 아파트/일반 or 농림어가/비농림어가)
+      psu: "조사구 (census tract)"
+      ssu: "가구 (household, ~10 per tract)"
+      mode: "가구방문 1:1 면접 + 3-day media diary"
+    weights:
+      types: ["cross-sectional", "longitudinal", "integrated_panel"]
+      construction: "설계가중치 + 무응답조정(logistic) + 사후층화(Raking Ratio vs 행안부 추계인구/가구) + 극단가중치 trimming"
+    license:
+      type: "공공누리 제2유형 (Korea Open Government License Type 2)"
+      commercial_use: true
+      modification: true
+      redistribution: false  # sublicensing forbidden; must redistribute under identical license
+      attribution: "필수 (한국미디어패널조사 명시)"
+    access:
+      mode: "email + use-purpose consent popup"
+      manual_review: false  # IMMEDIATE download
+    file_formats: ["SPSS .sav", "Stata .dta (Stata 13 — unicode translate for 14+)", "CSV"]
+    years_available: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    data_components: ["가구 (Household)", "개인 (Individual, 만 6세 이상)", "다이어리 세로 (Diary long)", "다이어리 가로 (Diary wide)", "통합 (Integrated)"]
+    contact: "stat.kisdi.re.kr 문의"
+    note_on_user_assumption: |
+      프로젝트 초기 가정이었던 "가구/가구원/개인/어린이 4축"은 KISDI에 부적합.
+      실제 KISDI 구조: 가구/개인/다이어리(세로+가로)/통합 (5 components).
+      어린이 sub-panel 없음 (만 6세 이상이 개인 파일에 포함).
+
+  # ============================================================
+  # KCA — 한국소비자원 소비자정책지표
+  # ============================================================
+  kca_consumer_indicators:
+    description: "한국소비자원 소비자정책지표 (3대 지표: 소비생활지표, 소비자시장평가지표, 소비자역량지수)"
+    operator: "한국소비자원 (Korea Consumer Agency, KCA)"
+    portals:
+      소비생활지표_CLI: "https://www.kca.go.kr/home/sub.do?menukey=6171"
+      소비자시장평가지표_KCMEI: "https://www.kca.go.kr/home/sub.do?menukey=6172"
+      소비자역량지수_CEI: "https://www.kca.go.kr/home/sub.do?menukey=6173"
+      데이터신청: "https://www.kca.go.kr/home/sub.do?menukey=6104"
+    license:
+      redistribution: false
+      use_purpose_restricted: "학술 및 정책연구 목적 ONLY"
+      attribution_required: "한국소비자원의 ○○데이터를 활용하였음"
+    contact: "정책연구실 소비자시장연구팀 지표 담당자 / 043-880-5685 / clik@kca.go.kr"
+    indicators:
+      소비생활지표_CLI:
+        cadence: "biennial (odd years: 2013, 2015, 2017, 2019, 2021, 2023, 2025)"
+        sample_size: 10000  # 2025 verified (4 sources)
+        target_population: "전국 20세 이상 성인"
+        design: "성·연령·지역별 인구비례 다단계층화추출법; 1:1 대면 면접"
+        latest_year: 2025
+        publication_date: "2026-04-22 (1,108 pp report)"
+        microdata_opened: "2026-04-01 13:00 KST"
+        domains: ["소비생활 중요도", "만족도 (100-pt)", "문제 경험 (50.4% in 2025)", "거래 채널 (모바일 91.8%, 금융 플랫폼 45.3%, 라이브 커머스 9.4%)", "생성형 AI 구독 (24.3%)", "수리할 권리 인식", "디지털 소비", "지속가능소비 (59.6)"]
+      소비자시장평가지표_KCMEI:
+        cadence: "annual or near-annual"
+        sample_size: 40000  # 40 markets × 1,000
+        latest_year: 2024
+        dimensions: ["신뢰성", "가격공정성", "선택가능성", "소비자불만 및 피해"]
+      소비자역량지수_CEI:
+        cadence: "~4-year (2010, 2014, 2018, 2022)"
+        sample_size_adult: 4000
+        sample_size_teen: 4976
+        latest_year: 2022
+        domains: ["재무역량", "거래역량", "시민역량", "디지털거래역량 (보조지표 since 2022)"]
+    access_procedure:
+      steps:
+        - "1. 데이터신청 portal 접속"
+        - "2. dataset 선택 (CLI 2013-2025, KCMEI 2015-2024, CEI 2014/2018/2022)"
+        - "3. 활용계획서 (Utilization Plan) 제출"
+        - "4. KCA 내부 심사 (학술/정책 목적 only)"
+        - "5. 영업일 10일 이내 이메일 결정 통보"
+        - "6. 승인 시 Excel 또는 SPSS 파일 전달"
+    file_formats: ["Excel", "SPSS"]
+
+  # ============================================================
+  # NIA — 디지털정보격차 실태조사
+  # ============================================================
+  nia_digital_divide:
+    description: "디지털정보격차 실태조사 (Digital Divide Survey / Digital Information Gap Survey)"
+    operator: "한국지능정보사회진흥원 (NIA), 디지털접근성팀"
+    ministry: "과학기술정보통신부 (MSIT)"
+    legal_basis: "지능정보화기본법 제66조 (지표조사), 제67조 (연차보고)"
+    national_approved_statistics: "제120017호"
+    survey_landing: "https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=81623"
+    data_go_kr: "https://www.data.go.kr/data/15038422/fileData.do"  # PUBLIC, XLSX
+    fair_ai_catalog: "https://m.fairai.or.kr/research/reports/423"
+    enara_indicator: "https://www.index.go.kr/unity/potal/main/EachDtlPageDetail.do?idx_cd=1367"
+    latest_year: 2025
+    publication_date: "2026-03-26 (MSIT 보도자료) / 2026-03-27 (NIA board)"
+    cadence: "annual"
+    sample:
+      total: 15000
+      groups:
+        일반국민: 7000  # includes 2,300 장노년층
+        장애인: 2200
+        저소득층: 2200
+        농어민: 2200
+        북한이탈주민: 700
+        결혼이민자: 700
+      region: "전국 17개 시도"
+    design:
+      method: "1:1 대면 면접 household visit"
+      mode: "TAPI (Tablet PC Aided Personal Interview) since 2021"
+      redesigned: 2018  # pre-2018 NOT comparable
+    index_construction:
+      weights: { access: 0.2, competency: 0.4, utilization: 0.4 }
+      sub_components:
+        access: "인터넷 상시 접속가능(0.5) + 유무선 기기 보유(0.5)"
+        competency: "PC 이용능력(0.5) + 모바일 이용능력(0.5)"
+        utilization: "유무선 인터넷 이용(0.4) + 서비스 다양성(0.4) + 심화 활용(0.2)"
+      items: 25  # self-reported
+    competency_items:
+      pc:
+        - "소프트웨어 설치 및 삭제"
+        - "인터넷 사용"
+        - "브라우저 환경설정"
+        - "외장기기 이용"
+        - "파일 전송"
+        - "악성코드 치료"
+        - "문서 작성"
+      mobile:
+        - "환경설정"
+        - "무선 네트워크 설정"
+        - "컴퓨터로 파일 전송"
+        - "타인에게 파일 전송"
+        - "필요한 앱 이용"
+        - "악성코드 검사"
+        - "문서 작성"
+    license:
+      data_go_kr: "공공저작물 제2유형 (출처표시, 상업적 이용금지)"
+      mdis_tier: "공공용 (free download) OR 인가용 RAS/SDC (paid)"
+    access_paths:
+      A_data_go_kr:
+        url: "https://www.data.go.kr/data/15038422/fileData.do"
+        format: "XLSX (codebook 포함)"
+        cost: "free"
+        license: "공공저작물 제2유형 (non-commercial)"
+        immediate: true
+      B_mdis:
+        url: "https://mdis.kostat.go.kr"
+        years: "2016-2024 (annual, 계속)"
+        structure: "7 files/year per stratum"
+        tiers: ["공공용 (free download)", "인가용 RAS (₩80만원/년 개인, 원격접근)", "인가용 SDC (in-person, 14 centers)"]
+    headline_2025: "취약계층 디지털정보화 수준 = 77.9% of 일반국민 (5-year rise); 접근 96.6 / 역량 65.9 / 활용 80.5"
+    notes:
+      - "KISA 보안/개인정보 서비스와 혼동 금지 (별도 survey)"
+      - "NIA 지능정보사회 이용자 패널조사와 혼동 금지 (별도 34-item Likert, 황용석 2022)"
+      - "2025 report bcIdx 공개 텍스트에서 확인 불가; landing page 클릭 필요"
+
+# ============================================================
+# Common governance rules (applies to all sources above)
+# ============================================================
+common:
+  redistributable: false  # NONE of the 4 sources may be redistributed to git
+  raw_data_in_git: false  # store download scripts + checksums only
+  citation_required: true
+  use_purpose_restriction: "학술 및 정책연구 (statistical purpose only for MDIS)"
+  reidentification_risk: "Rocher 2019 Nature Comm: 99.98% re-identified with 15 attributes"
+  pipa_scope: "synthetic data is personal info by default per PIPC Dec 2024"
+  safe_harbor_pattern:
+    committed_to_git: ["download scripts", "SHA-256 checksums", "metadata (this file)", "transformation code", "license headers"]
+    local_only_gitignored: ["raw microdata", "derived synthetic populations"]
+    verification: "contributor runs verify_data.sh; data never enters git"

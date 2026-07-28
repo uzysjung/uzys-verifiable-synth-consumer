@@ -1,0 +1,24 @@
+category: fintech
+description: "간편결제 / 핀테크 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 990, 2990]
+    type: numeric
+    is_price: true
+
+  - name: transfer_limit
+    levels: [100k_per_day, 1m_per_day, unlimited]
+    type: categorical
+
+  - name: security
+    levels: [basic_pin, biometric, fido_cert]
+    type: categorical
+
+  - name: rewards
+    levels: [none, points_1pct, cashback_2pct]
+    type: categorical
+
+  - name: bank_integration
+    levels: [single_bank, multi_bank, all_banks]
+    type: categorical

@@ -1,0 +1,24 @@
+category: sns
+description: "소셜 미디어 / SNS 플랫폼 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 2900, 4900]
+    type: numeric
+    is_price: true
+
+  - name: ad_exposure
+    levels: [none, moderate, frequent]
+    type: categorical
+
+  - name: privacy_level
+    levels: [basic, enhanced, maximum]
+    type: categorical
+
+  - name: feed_control
+    levels: [chronological, algorithm, curated]
+    type: categorical
+
+  - name: messaging
+    levels: [text_only, media_rich, integrated_apps]
+    type: categorical

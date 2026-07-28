@@ -1,0 +1,295 @@
+# Variable harmonization configuration.
+#
+# Defines (a) the canonical variable set consumed downstream by synthpop/
+# simPop and the choice model, and (b) per-source mappings from raw variable
+# names to the canonical names.
+#
+# Mapping entries marked `notes: "TODO"` indicate placeholders that must be
+# confirmed against the real codebook after the first data download. The
+# `uzys validate-raw-data` command surfaces these as NEEDS_CONFIRMATION and
+# exits non-zero under --strict only when a *required* canonical variable is
+# entirely missing from a source's mapping.
+#
+# Canonical variable names follow snake_case and use SI / ISO-friendly units
+# (KRW for currency, years for age, etc.) so downstream code never has to
+# guess units.
+
+canonical_variables:
+  - name: age
+    type: numeric
+    range: [0, 120]
+    required: true
+
+  - name: gender
+    type: categorical
+    categories: [male, female]
+    required: true
+
+  - name: region
+    type: categorical
+    categories:
+      - seoul
+      - busan
+      - daegu
+      - incheon
+      - gwangju
+      - daejeon
+      - ulsan
+      - sejong
+      - gyeonggi
+      - gangwon
+      - chungbuk
+      - chungnam
+      - jeonbuk
+      - jeonnam
+      - gyeongbuk
+      - gyeongnam
+      - jeju
+    required: true
+
+  - name: household_size
+    type: numeric
+    range: [1, 20]
+    required: true
+
+  - name: income_monthly_krw
+    type: numeric
+    range: [0, null]
+    required: true
+
+  - name: weight
+    type: numeric
+    range: [0, null]
+    required: true
+
+  - name: education
+    type: categorical
+    categories: [elementary, middle, high, university_plus]
+    required: false
+
+  - name: employment
+    type: categorical
+    categories: [employed, unemployed, out_of_labor_force]
+    required: false
+
+  # ──────────────────────────────────────────────────────────────────────
+  # Behavioral variables (Phase 3 expansion — NIA 2025 codebook)
+  #
+  # Sourced from NIA 디지털정보격차 실태조사 Q3/Q10/Q11/Q12/Q30/Q31.
+  # All marked required:false because equivalent items are not present
+  # in MDIS/KISDI/KCA mappings yet. Downstream modules (decision/llm)
+  # must handle absence gracefully via the existing optional-variable
+  # contract. See docs/NORTH_STAR.md Phase 3 checklist.
+  # ──────────────────────────────────────────────────────────────────────
+
+  - name: internet_at_home
+    type: categorical
+    categories: ["yes", "no"]
+    required: false
+
+  - name: internet_recency
+    type: ordinal
+    categories: [within_month, over_month, never]
+    required: false
+
+  - name: pc_use_days_per_month
+    type: numeric
+    range: [0, 31]
+    required: false
+
+  - name: smartphone_use_days_per_month
+    type: numeric
+    range: [0, 31]
+    required: false
+
+  - name: tablet_use_days_per_month
+    type: numeric
+    range: [0, 31]
+    required: false
+
+  - name: media_content_use_pc
+    type: ordinal
+    categories: [never, rarely, sometimes, often]
+    required: false
+
+  - name: media_content_use_mobile
+    type: ordinal
+    categories: [never, rarely, sometimes, often]
+    required: false
+
+  - name: digital_edu_awareness
+    type: ordinal
+    categories: [participated, aware_no_participation, heard_vaguely, never_heard]
+    required: false
+
+  - name: digital_edu_demand_basic
+    type: categorical
+    categories: ["yes", "no"]
+    required: false
+
+source_mappings:
+  mdis:
+    age:
+      source_var: AGE
+      notes: 만세 기준 expected; verify in codebook
+    gender:
+      source_var: SEX
+      value_map: {1: male, 2: female}
+    region:
+      source_var: SIDO
+      notes: 행정안전부 시도 코드 (16+1 세종)
+    household_size:
+      source_var: HH_SIZE
+    income_monthly_krw:
+      source_var: HH_INCOME
+      notes: 월가계소득 (원 단위)
+    weight:
+      source_var: W
+      notes: 설계 가중값 + 사후층화
+
+  kisdi_media_panel:
+    age:
+      source_var: 가구원나이
+    gender:
+      source_var: 성별
+      value_map: {1: male, 2: female}
+    region:
+      source_var: 시도
+    household_size:
+      source_var: 가구원수
+    income_monthly_krw:
+      source_var: 가구소득
+      notes: 월가구소득
+    weight:
+      source_var: 가중치
+      notes: cross-sectional weight (설계 + 무응답 + 사후층화 + trimming)
+
+  kca_consumer_indicators:
+    age:
+      source_var: 연령
+    gender:
+      source_var: 성별
+      value_map: {1: male, 2: female}
+    region:
+      source_var: 지역
+    household_size:
+      source_var: 가구원수
+      notes: TODO verify in KCA schema
+    income_monthly_krw:
+      source_var: 소득
+      notes: TODO verify
+    weight:
+      source_var: 가중치
+      notes: TODO verify
+
+  nia_digital_divide:
+    # Mapped against the real 2025 codebook (sheet "변수정보" of
+    # 2025_01_general_public.xlsx). The NIA file ships 244 columns; the eight
+    # ADQ-prefixed columns (자료분류용 질문) carry the demographic vars and
+    # `WT` carries the design weight. See docs/DATA_CATALOG.md for citation.
+    age:
+      source_var: ADQ1
+      notes: Continuous 만 나이 (years). Range observed 7-100 in 2025 general_public stratum.
+    gender:
+      source_var: ADQ2
+      value_map: {1: male, 2: female}
+    region:
+      source_var: ADQ101
+      value_map:
+        {1: seoul, 2: busan, 3: daegu, 4: incheon, 5: gwangju, 6: daejeon,
+         7: ulsan, 8: sejong, 9: gyeonggi, 10: gangwon, 11: chungbuk,
+         12: chungnam, 13: jeonbuk, 14: jeonnam, 15: gyeongbuk, 16: gyeongnam,
+         17: jeju}
+    household_size:
+      source_var: ADQ8_1
+      value_map: {1: 1, 2: 2}
+      notes: >-
+        CENSORED — NIA public-use file only distinguishes 1인가구 (1) vs
+        다인가구 (2). 다인가구 coded as 2 (lower bound); true mean ~2.8 per
+        KOSIS 2024 가구원수 distribution. Downstream synthpop must smooth.
+    income_monthly_krw:
+      source_var: ADQ9
+      value_map:
+        {1: 500000, 2: 1500000, 3: 2500000, 4: 3500000, 5: 4500000,
+         6: 5500000, 7: 6500000, 8: 7500000, 9: 8500000, 10: 9500000,
+         11: 10500000}
+      notes: 11-band 가구 월평균 소득 mapped to band midpoint (KRW).
+    weight:
+      source_var: WT
+      notes: NIA design weight (가중치); normalized to sample size (mean=1.0, range 0.25-2.18 in 2025 stratum 1).
+    education:
+      source_var: ADQ4
+      value_map: {1: elementary, 2: middle, 3: high, 4: university_plus}
+    employment:
+      source_var: ADQ3
+      value_map:
+        {1: employed, 2: employed, 3: employed, 4: employed, 5: employed,
+         6: employed, 7: employed, 8: employed, 9: employed, 10: employed,
+         11: out_of_labor_force, 12: out_of_labor_force, 13: out_of_labor_force,
+         14: unemployed, 9997: employed}
+      notes: >-
+        15-cat occupation collapsed per docs/METHODOLOGY.md (1-10 + 9997=employed;
+        11 전업주부 / 12-13 학생 = out_of_labor_force; 14 무직/은퇴 = unemployed).
+
+    # ─── Behavioral variables (Phase 3 expansion, NIA 2025) ───
+    # Value codes verified against '변수값' sheet of 2025_01_general_public.xlsx.
+    # Empty-string cells in Q12A_3/Q12B_3/Q31_1 represent skip-logic
+    # non-response (Q11 device-days=0 → device-bound content skipped) —
+    # these load as None/null downstream, NOT coerced to a category.
+
+    internet_at_home:
+      source_var: Q3
+      value_map: {1: "yes", 2: "no"}
+      notes: >-
+        가구 내 인터넷 이용 가능 여부. general_public stratum 100% yes (n=7000);
+        variation expected in 04_low_income, 05_north_korean_defectors, 07_elderly.
+
+    internet_recency:
+      source_var: Q10
+      value_map: {1: within_month, 2: over_month, 3: never}
+      notes: 최근 인터넷 이용 시기. 95% within_month in general_public.
+
+    pc_use_days_per_month:
+      source_var: Q11_1
+      notes: >-
+        최근 한 달 PC(데스크탑, 노트북) 이용 일수. Range 0-31; 31 = "거의 매일"
+        (하루라도 이용하면 1, 모두 이용하면 N days). 38% have 0 (PC 비이용자).
+
+    smartphone_use_days_per_month:
+      source_var: Q11_2
+      notes: >-
+        최근 한 달 스마트폰 이용 일수. 76% have 30-31 (heavy use); 5.5% have 0.
+
+    tablet_use_days_per_month:
+      source_var: Q11_3
+      notes: >-
+        최근 한 달 스마트패드(태블릿PC) 이용 일수. 68% have 0 (태블릿 비보유).
+
+    media_content_use_pc:
+      source_var: Q12A_3
+      value_map: {"1": never, "2": rarely, "3": sometimes, "4": often}
+      notes: >-
+        문12A_3. PC 기반 미디어콘텐츠(영화/음악/전자책) 이용 빈도. 4-point Likert.
+        Source column is str-typed; 5.4% empty (skip when Q11_1=0). Key OTT-relevant var.
+
+    media_content_use_mobile:
+      source_var: Q12B_3
+      value_map: {"1": never, "2": rarely, "3": sometimes, "4": often}
+      notes: >-
+        문12B_3. 모바일 기반 미디어콘텐츠 이용 빈도. Mobile-first OTT adoption predictor.
+
+    digital_edu_awareness:
+      source_var: Q30
+      value_map:
+        {1: participated, 2: aware_no_participation,
+         3: heard_vaguely, 4: never_heard}
+      notes: >-
+        정보화교육 과정 인지 여부. 4-point ordinal from participatory to unaware.
+        47% never_heard in general_public; distribution shifts in elderly stratum.
+
+    digital_edu_demand_basic:
+      source_var: Q31_1
+      value_map: {"1": "yes", "": "no"}
+      notes: >-
+        Q31 multi-select binarized: "1" = selected (기초 과정 수요 있음),
+        empty = not selected. 42% express demand in general_public.

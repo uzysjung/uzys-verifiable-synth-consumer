@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "installedAt": "2026-07-22T00:56:33.319Z",
+  "scope": "project",
+  "spec": {
+    "tracks": [
+      "ssr-htmx"
+    ],
+    "cli": [
+      "opencode"
+    ]
+  },
+  "templates": {
+    "claudeDir": ".claude/",
+    "opencodeDir": ".opencode/"
+  },
+  "assets": [
+    {
+      "id": "netlify-cli",
+      "category": "backend",
+      "method": "npm",
+      "scope": "project",
+      "detail": {
+        "pkg": "netlify-cli"
+      }
+    },
+    {
+      "id": "find-skills",
+      "category": "dev-tools",
+      "method": "skill",
+      "scope": "project",
+      "detail": {
+        "source": "vercel-labs/skills",
+        "skill": "find-skills"
+      }
+    },
+    {
+      "id": "agent-browser",
+      "category": "understanding",
+      "method": "npm",
+      "scope": "project",
+      "detail": {
+        "pkg": "agent-browser"
+      }
+    }
+  ],
+  "rootFiles": [
+    {
+      "path": ".mcp.json",
+      "change": "created",
+      "notes": [
+        "MCP 서버 정의 생성"
+      ]
+    },
+    {
+      "path": ".mcp-allowlist",
+      "change": "created",
+      "notes": [
+        "MCP allowlist (4 server)"
+      ]
+    }
+  ],
+  "externalFiles": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "21ee8d4471ef51ad8a29aad62230bb43dde846336985921fa66da11dc5446371"
+    },
+    {
+      "path": "opencode.json",
+      "sha256": "7ed48c4c6c3ff18d5d72d81adcc5262627b9606191dfff02def8be5fe59174b6"
+    },
+    {
+      "path": ".opencode/commands/multi-persona-review.md",
+      "sha256": "0b72cdab66f27bb8e50d17a8b729f23a7677109b613b1756d498b11914f392db"
+    },
+    {
+      "path": ".opencode/commands/gap-analysis-e2e.md",
+      "sha256": "bbdb68e0991822c952b6286fe524f058c718e8432dd2520feed2b87d4df49467"
+    },
+    {
+      "path": ".opencode/commands/ultracode-service-audit.md",
+      "sha256": "dbf7f41728e43e9e8948861f692863911417e458329767b292111ab8fb063191"
+    },
+    {
+      "path": ".opencode/commands/asis-tobe-decision.md",
+      "sha256": "0733ba06b93d82e5127c0f0729c7b0a72324c20c8ef008cb8e10ed73f6ed3995"
+    },
+    {
+      "path": ".opencode/commands/compaction-handoff.md",
+      "sha256": "d3a84485aa2359c4d28b71561fdbdfe2bf9f36113656973029aa3f8759336f0a"
+    },
+    {
+      "path": ".opencode/commands/northstar-roadmap.md",
+      "sha256": "d4a253f383b1e8222446bee60057750bba10838beb719b69538ba6ef0972a0ce"
+    },
+    {
+      "path": ".opencode/commands/harness-health-audit.md",
+      "sha256": "30c734471155a6301690a32b2d67d0b82f02961880180e28c9a138b99b2ce6ba"
+    },
+    {
+      "path": ".opencode/commands/recurrence-prevention.md",
+      "sha256": "c621f75e5d348d1276656c33a5e194d49d1505e273dfc601c19da4bd28d6e796"
+    },
+    {
+      "path": ".opencode/commands/gemini-consult.md",
+      "sha256": "dfd31e7b8f514c89fc630cf3a47f5440eb514e9f8949f4147f6032aaf3457061"
+    },
+    {
+      "path": ".opencode/commands/codex-consult.md",
+      "sha256": "75b7f186d6cf104252e90bfcb818e9adef1e45d5043b772046500b19ecec823f"
+    }
+  ]
+}

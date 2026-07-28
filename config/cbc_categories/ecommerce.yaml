@@ -1,0 +1,24 @@
+category: ecommerce
+description: "온라인 쇼핑몰 / 이커머스 서비스"
+
+attributes:
+  - name: delivery_fee_krw
+    levels: [0, 2500, 5000]
+    type: numeric
+    is_price: true
+
+  - name: delivery_speed
+    levels: [same_day, next_day, standard_3to5]
+    type: categorical
+
+  - name: product_selection
+    levels: [niche, broad, comprehensive]
+    type: categorical
+
+  - name: membership
+    levels: [free, monthly_paid, annual_paid]
+    type: categorical
+
+  - name: return_policy
+    levels: [no_return, 7day, 30day_free]
+    type: categorical

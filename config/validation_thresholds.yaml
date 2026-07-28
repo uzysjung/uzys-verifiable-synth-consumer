@@ -1,0 +1,182 @@
+# Validation thresholds for synthetic-population quality.
+# Per A7 (Holdout Validation Protocol) — refined from project's draft thresholds.
+#
+# KEY DISTINCTION (Deville-Särndal 1992):
+#   - Calibration = in-sample fit to known totals (reproduced by construction)
+#   - Validation = out-of-sample holdout recovery
+# Marginal fit on calibration variables is TAUTOLOGICAL — see A7.
+
+# ============================================================
+# Data splits (mandatory 4-set, A7 Section 7)
+# ============================================================
+splits:
+  calibration_set: 0.40  # C — totals for calibrated weights
+  training_set: 0.30     # Tr — input to synthesizer
+  validation_set: 0.20   # V — hyperparameter tuning
+  final_holdout: 0.10    # H — ONCE at end-of-project
+  stratify_by: ["region", "age_band", "sex"]  # preserve marginals in each split
+
+# ============================================================
+# Univariate marginals (refined from project's draft)
+# ============================================================
+univariate_marginals:
+  # DRAFT was "1.5%p MAE" — REFINED to margin-of-error-relative
+  primary_metric: "TVD"  # Total Variation Distance per variable
+  thresholds:
+    large_cells:  # n_cell > 500
+      tvd: 0.02
+      mae_pct: null  # use TVD instead
+    medium_cells:  # 100 < n_cell <= 500
+      tvd: 0.05
+    small_cells:  # n_cell <= 100
+      action: "report_only"  # no threshold; sampling error dominates
+  ci_coverage:
+    # DRAFT was ">=90% within 95% CI" — TIGHTENED to >=95%
+    target_pct_vars_within_95pct_ci: 0.95
+    rationale: "Standard family-wise error control; 90% was lenient"
+
+# ============================================================
+# Bivariate / joint distributions (refined from project's draft)
+# ============================================================
+bivariate_joints:
+  primary_metric: "TVD_on_contingency_table"
+  secondary_metric: "cramer_v_difference"  # NOT in project draft — ADDED per Akoglu 2018
+  thresholds:
+    tvd:
+      # DRAFT was "0.05" — REFINED to anchor to holdout baseline F²(T,H)
+      # rule: synthetic TVD <= F²(T,H) + 0.02
+      anchor_to_holdout_baseline: true
+      ceiling: 0.05
+    cell_mae:
+      # DRAFT was "3%p" — OK with cell-size stratification
+      threshold_pct: 0.03
+      min_cell_size: 500  # only enforce when n_cell > 500
+    cramer_v_difference:
+      # NOT in draft — ADDED
+      max_diff: 0.02
+      reference: "Akoglu 2018 Turk J Emerg Med 18:91-93"
+
+# ============================================================
+# Continuous variables
+# ============================================================
+continuous:
+  primary_metric: "wasserstein_normalized_by_iqr"  # W1 / IQR
+  secondary_metric: "ks_statistic"
+  thresholds:
+    wasserstein_normalized: 0.05
+    ks_statistic: 0.05  # OR ks_p_value > 0.05
+
+# ============================================================
+# Design effect and effective sample size (NEW per A7)
+# ============================================================
+design_effect:
+  formula: "kish_1965"  # deff = 1 + CV^2(w) = (n * sum(w^2)) / (sum(w))^2
+  report_alongside_n: true  # MANDATORY for every inferential claim
+  warning_threshold: 2.0  # warn loudly when deff > 2
+  n_eff_minimum_for_inference: 30  # Celli-Forthofer rule of thumb
+
+# ============================================================
+# Global propensity-score test (Woo 2009, Snoke 2018)
+# ============================================================
+propensity_test:
+  # NOT in project draft — ADDED per synthpop standard
+  method: "pMSE_ratio"  # S_pMSE = observed / E[null]
+  null_distribution: "permutation (nperms=200)"  # for CART classifier
+  classifier: "cart"  # not logistic (Snoke 2018)
+  thresholds:
+    high_stakes: 1.5
+    lenient: 2.0
+
+# ============================================================
+# Multivariate joint (continuous)
+# ============================================================
+multivariate_joint:
+  primary_metric: "energy_distance"  # equivalent to MMD with Euclidean kernel
+  alternative: "mmd_median_heuristic"
+  bootstrap_ci: true
+  bootstrap_n: 1000
+  ci_level: 0.95
+  pass_criterion: "holdout_vs_holdout_baseline_falls_inside_ci"
+
+# ============================================================
+# Stability battery (NEW per A7, van Breugel & van der Schaar 2023)
+# ============================================================
+stability_battery:
+  # NOT in project draft — ADDED
+  seeds: 5
+  model_variants: 2  # e.g., CART + CTGAN, or synthop + simPop
+  prompt_variants: 3  # paraphrases of the qualitative LLM prompt
+  # Total: 5 x 2 x 3 = 30 conditions
+  variance_threshold: 0.20  # SD < 20% of mean for each metric
+  variance_components_reported: ["seed", "model", "prompt"]
+
+# ============================================================
+# TSTR (Train-on-Synthetic, Test-on-Real) — optional
+# ============================================================
+tstr:
+  enabled: false  # set true when downstream ML use is planned
+  classifier: "lightgbm"
+  pass_criterion: "TSTR_AUC_within_0.02_to_0.05_of_TRTR_AUC"
+
+# ============================================================
+# Qualitative-layer stability (LLM theme stability, A11)
+# ============================================================
+qualitative_stability:
+  reruns: 10  # per (agent_record, service, chosen_option) triple
+  similarity_threshold_tau: 0.85  # pairwise cosine on BERTopic topic distributions
+  metrics:
+    - "bertopic_topic_distribution_cosine"
+    - "jaccard_keyword_sets"  # K=20 keywords
+    - "sentence_bert_cosine"
+    - "bertscore_f1"
+    - "krippendorff_alpha_on_coded_themes"  # human coder (n=20 sampled)
+    - "topic_distribution_kl_vs_real_benchmark"
+
+# ============================================================
+# STATISTICALLY_EQUIVALECT判定 (A7 10-step recipe)
+# ============================================================
+statistically_equivalent:
+  # All conditions must hold
+  required:
+    - "univariate_ci_coverage_target_met"  # >=95% vars within 95% CI
+    - "univariate_tvd_threshold_met"  # per cell-size stratification
+    - "bivariate_tvd_anchored_to_holdout_baseline"
+    - "bivariate_cramer_v_diff_within_0.02"
+    - "propensity_test_s_pmse_le_1_5"
+    - "stability_battery_variance_under_20pct"
+    - "final_holdout_passed_on_first_attempt"  # no iteration on H
+  status_levels:
+    - "VALIDATED_POPULATION"           # all required conditions met
+    - "VALIDATED_DECISION"             # + real choice data validation
+    - "EXPLORATORY_ONLY"               # population validated; service-choice not
+    - "INSUFFICIENT_EVIDENCE"          # required data missing
+    - "FAILED_VALIDATION"              # pre-set criteria missed
+
+# ============================================================
+# Project's draft thresholds — what changed
+# ============================================================
+draft_changes:
+  - field: "1.5%p MAE for proportions"
+    change: "REPLACED with MOE-relative target anchored to source survey sampling error"
+    reason: "1.5%p too strict for rare cells, too lax for dominant categories"
+  - field: "95% CI on >=90% of vars"
+    change: "TIGHTENED to >=95%"
+    reason: "Standard family-wise error control; 90% lenient"
+  - field: "3% MAE on contingency cells"
+    change: "OK with cell-size stratification (n_cell > 500)"
+    reason: "Sampling error dominates small cells"
+  - field: "0.05 TVD target"
+    change: "OK if anchored to F²(T,H) holdout baseline"
+    reason: "Without holdout baseline, 0.05 is arbitrary"
+  - field: "Cramér's V target (was missing)"
+    change: "ADDED ΔV ≤ 0.02"
+    reason: "Akoglu 2018: V < 0.05 = very weak"
+  - field: "Design-effect reporting (was missing)"
+    change: "ADDED mandatory n_eff"
+    reason: "All inferential claims on weighted synthetic data must use n_eff"
+  - field: "Propensity test (was missing)"
+    change: "ADDED S_pMSE ≤ 1.5 (high-stakes) or ≤ 2.0"
+    reason: "Standard synthpop/Snoke 2018 framework"
+  - field: "Stability battery (was missing)"
+    change: "ADDED 5-seed x 2-model x 3-prompt minimum"
+    reason: "van Breugel & van der Schaar 2023 DGE argument"

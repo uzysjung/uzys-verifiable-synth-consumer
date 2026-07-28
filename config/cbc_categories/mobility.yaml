@@ -1,0 +1,24 @@
+category: mobility
+description: "모빌리티 / 교통 서비스"
+
+attributes:
+  - name: base_fare_krw
+    levels: [0, 3000, 6000]
+    type: numeric
+    is_price: true
+
+  - name: wait_time
+    levels: [under_3min, five_min, ten_min]
+    type: categorical
+
+  - name: vehicle_class
+    levels: [standard, premium, van]
+    type: categorical
+
+  - name: safety_features
+    levels: [basic_gps, driver_verified, live_tracking]
+    type: categorical
+
+  - name: membership
+    levels: [none, pass_monthly, pass_annual]
+    type: categorical
