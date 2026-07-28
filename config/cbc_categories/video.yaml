@@ -1,0 +1,24 @@
+category: video
+description: "비디오 스트리밍 / OTT 서비스"
+
+attributes:
+  - name: monthly_fee_krw
+    levels: [0, 12000, 22000]
+    type: numeric
+    is_price: true
+
+  - name: max_resolution
+    levels: [1080p, 4k, 8k]
+    type: categorical
+
+  - name: simultaneous_streams
+    levels: [one, two, four]
+    type: categorical
+
+  - name: content_library
+    levels: [korean_only, international, comprehensive]
+    type: categorical
+
+  - name: ad_model
+    levels: [ad_free, limited_ads, ad_supported]
+    type: categorical

@@ -282,3 +282,51 @@ class TestWTP:
         wtp = wtp_data["wtp"]
         for name, value in wtp.items():
             assert np.isfinite(value), f"WTP for {name} is not finite: {value}"
+
+
+@pytest.mark.parametrize(
+    "yaml_path,expected_category",
+    [
+        (Path("config/cbc_categories/ecommerce.yaml"), "ecommerce"),
+        (Path("config/cbc_categories/fintech.yaml"), "fintech"),
+        (Path("config/cbc_categories/sns.yaml"), "sns"),
+        (Path("config/cbc_categories/banking.yaml"), "banking"),
+        (Path("config/cbc_categories/video.yaml"), "video"),
+    ],
+)
+class TestCategoryYAML:
+    def test_loads(self, yaml_path: Path, expected_category: str) -> None:
+        cfg = load_category_config(yaml_path)
+        assert cfg.category == expected_category
+        assert len(cfg.attributes) >= 4
+
+    def test_has_price_attr(self, yaml_path: Path, expected_category: str) -> None:
+        cfg = load_category_config(yaml_path)
+        assert cfg.price_attr is not None
+        assert cfg.price_attr.type == "numeric"
+
+    def test_design_generates(self, yaml_path: Path, expected_category: str) -> None:
+        cfg = load_category_config(yaml_path)
+        design = generate_generic_design(
+            cfg,
+            GenericDesignConfig(n_tasks=5, n_profiles=3, n_optimization_restarts=2, random_seed=42),
+        )
+        assert len(design.tasks) == 5
+        assert design.d_efficiency > 0
+
+    def test_round_trip(self, yaml_path: Path, expected_category: str) -> None:
+        cfg = load_category_config(yaml_path)
+        design = generate_generic_design(
+            cfg,
+            GenericDesignConfig(n_tasks=8, n_profiles=3, n_optimization_restarts=3, random_seed=42),
+        )
+        n_params = cfg.n_dummy_params
+        betas = np.zeros(n_params)
+        betas[0] = -0.0001  # price negative
+        for i in range(1, n_params):
+            betas[i] = 0.1 * ((-1) ** i)
+
+        responses = simulate_generic_responses(design, cfg, betas, n_respondents=200, seed=99)
+        result = fit_generic_mnl(design, cfg, responses)
+        assert len(result.coef) == n_params
+        assert result.coef_dict()[cfg.price_attr.name] < 0
