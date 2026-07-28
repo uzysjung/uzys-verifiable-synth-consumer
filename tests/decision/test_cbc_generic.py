@@ -16,7 +16,9 @@ from uzys_synth_consumer.decision.cbc_generic import (
     fit_generic_mnl,
     generate_generic_design,
     load_category_config,
+    optimize_generic_price,
     read_generic_responses_csv,
+    simulate_generic_market_share,
     simulate_generic_responses,
     write_generic_responses_csv,
 )
@@ -330,3 +332,137 @@ class TestCategoryYAML:
         result = fit_generic_mnl(design, cfg, responses)
         assert len(result.coef) == n_params
         assert result.coef_dict()[cfg.price_attr.name] < 0
+
+
+class TestMarketSimulation:
+    pytestmark = pytest.mark.slow
+
+    @pytest.fixture(scope="class")
+    def fitted(
+        self, config: CategoryConfig, design: object
+    ) -> dict[str, object]:
+        names = config.coef_names()
+        betas = np.zeros(len(names))
+        betas[0] = -0.0002
+        for i in range(1, len(names)):
+            betas[i] = 0.2 if i % 2 == 0 else -0.1
+        responses = simulate_generic_responses(
+            design, config, betas, n_respondents=300, seed=42
+        )
+        result = fit_generic_mnl(design, config, responses)
+        return {"result": result, "config": config}
+
+    def test_shares_sum_to_one(self, fitted: dict[str, object]) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        products = [
+            ("A", GenericProfile(
+                delivery_fee_krw=0, delivery_speed="same_day",
+                product_selection="broad", membership="free", return_policy="7day",
+            )),
+            ("B", GenericProfile(
+                delivery_fee_krw=2500, delivery_speed="next_day",
+                product_selection="comprehensive", membership="monthly_paid",
+                return_policy="30day_free",
+            )),
+            ("C", GenericProfile(
+                delivery_fee_krw=5000, delivery_speed="standard_3to5",
+                product_selection="niche", membership="annual_paid",
+                return_policy="no_return",
+            )),
+        ]
+        shares = simulate_generic_market_share(result, config, products)
+        assert sum(shares.values()) == pytest.approx(1.0, abs=1e-10)
+
+    def test_better_product_higher_share(self, fitted: dict[str, object]) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        cheap_good = ("good", GenericProfile(
+            delivery_fee_krw=0, delivery_speed="same_day",
+            product_selection="comprehensive", membership="free",
+            return_policy="30day_free",
+        ))
+        expensive_bad = ("bad", GenericProfile(
+            delivery_fee_krw=5000, delivery_speed="standard_3to5",
+            product_selection="niche", membership="annual_paid",
+            return_policy="no_return",
+        ))
+        shares = simulate_generic_market_share(
+            result, config, [cheap_good, expensive_bad]
+        )
+        assert shares["good"] > shares["bad"]
+
+
+class TestPriceOptimization:
+    pytestmark = pytest.mark.slow
+
+    @pytest.fixture(scope="class")
+    def fitted(
+        self, config: CategoryConfig, design: object
+    ) -> dict[str, object]:
+        names = config.coef_names()
+        betas = np.zeros(len(names))
+        betas[0] = -0.0002
+        for i in range(1, len(names)):
+            betas[i] = 0.2 if i % 2 == 0 else -0.1
+        responses = simulate_generic_responses(
+            design, config, betas, n_respondents=300, seed=42
+        )
+        result = fit_generic_mnl(design, config, responses)
+        return {"result": result, "config": config}
+
+    def test_ladder_has_all_price_levels(
+        self, fitted: dict[str, object]
+    ) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        focal = GenericProfile(
+            delivery_fee_krw=2500, delivery_speed="next_day",
+            product_selection="broad", membership="free", return_policy="7day",
+        )
+        opt = optimize_generic_price(result, config, focal)
+        assert len(opt.ladder) == len(config.price_attr.levels)
+
+    def test_optimal_is_max_revenue(self, fitted: dict[str, object]) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        focal = GenericProfile(
+            delivery_fee_krw=2500, delivery_speed="same_day",
+            product_selection="comprehensive", membership="free",
+            return_policy="30day_free",
+        )
+        opt = optimize_generic_price(result, config, focal)
+        max_rev = max(p.revenue for p in opt.ladder)
+        assert opt.optimal_revenue == max_rev
+
+    def test_zero_price_highest_share(self, fitted: dict[str, object]) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        focal = GenericProfile(
+            delivery_fee_krw=2500, delivery_speed="same_day",
+            product_selection="comprehensive", membership="free",
+            return_policy="30day_free",
+        )
+        opt = optimize_generic_price(result, config, focal)
+        zero_row = next(p for p in opt.ladder if p.price == 0.0)
+        max_share = max(p.share for p in opt.ladder)
+        assert zero_row.share == pytest.approx(max_share, abs=1e-10)
+
+    def test_competitors_reduce_focal_share(
+        self, fitted: dict[str, object]
+    ) -> None:
+        config = fitted["config"]
+        result = fitted["result"]
+        focal = GenericProfile(
+            delivery_fee_krw=0, delivery_speed="same_day",
+            product_selection="comprehensive", membership="free",
+            return_policy="30day_free",
+        )
+        opt_solo = optimize_generic_price(result, config, focal)
+        strong_comp = [("rival", GenericProfile(
+            delivery_fee_krw=0, delivery_speed="same_day",
+            product_selection="comprehensive", membership="free",
+            return_policy="30day_free",
+        ))]
+        opt_comp = optimize_generic_price(result, config, focal, strong_comp)
+        assert opt_comp.optimal_share < opt_solo.optimal_share

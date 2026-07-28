@@ -1,4 +1,4 @@
-"""CLI entry point — ``uzys`` command with 17 subcommands.
+"""CLI entry point — ``uzys`` command with 19 subcommands.
 
 Implementation status (Phase D):
 * ``research-sources`` — ✅ implemented (this module wires it)
@@ -15,6 +15,8 @@ Implementation status (Phase D):
 * ``calibrate`` — ✅ implemented (multi-domain KISDI coefficient estimation)
 * ``generic-survey`` — ✅ implemented (YAML category → CBC design export)
 * ``generic-analyze`` — ✅ implemented (YAML category → conditional logit + WTP)
+* ``generic-market`` — ✅ implemented (YAML category → market share prediction)
+* ``generic-optimize`` — ✅ implemented (YAML category → revenue-maximizing price)
 """
 
 from __future__ import annotations
@@ -1502,6 +1504,177 @@ def generic_analyze_cmd(
                 wtp_table.add_row(name, f"{value:+,.2f}")
 
         console.print(wtp_table)
+
+
+@app.command(name="generic-market")
+def generic_market_cmd(
+    category_yaml: Annotated[
+        Path,
+        typer.Argument(help="Path to category YAML"),
+    ],
+    design_path: Annotated[Path, typer.Argument(help="Path to generic design JSON")],
+    responses_path: Annotated[Path, typer.Argument(help="Path to response CSV")],
+    products_path: Annotated[Path, typer.Argument(help="JSON file defining competing products")],
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Predict market shares for competing products in any YAML category.
+
+    Products JSON format::
+
+        [
+          {"name": "Premium", "monthly_fee_krw": 22000, "max_resolution": "4k", ...},
+          {"name": "Basic", "monthly_fee_krw": 0, "max_resolution": "1080p", ...}
+        ]
+    """
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        GenericProfile,
+        fit_generic_mnl,
+        load_category_config,
+        read_generic_responses_csv,
+        simulate_generic_market_share,
+    )
+
+    for path, label in [
+        (category_yaml, "Category"),
+        (design_path, "Design"),
+        (responses_path, "Response"),
+        (products_path, "Products"),
+    ]:
+        if not path.exists():
+            _fail(f"{label} file not found: {path}")
+            return
+
+    config = load_category_config(category_yaml)
+    design = GenericDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    responses = read_generic_responses_csv(responses_path)
+    result = fit_generic_mnl(design, config, responses)
+
+    products_raw: list[dict[str, Any]] = json.loads(products_path.read_text(encoding="utf-8"))
+    products: list[tuple[str, GenericProfile]] = []
+    for item in products_raw:
+        name = item.pop("name")
+        profile = GenericProfile(**item)
+        products.append((name, profile))
+
+    shares = simulate_generic_market_share(result, config, products)
+
+    if as_json:
+        typer.echo(json.dumps(shares, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print(f"\n[bold cyan]Market Simulation[/bold cyan] (category={config.category})\n")
+
+    table = Table(title="Predicted Market Shares", show_lines=False)
+    table.add_column("Product", style="cyan", no_wrap=True)
+    table.add_column("Share", justify="right")
+    table.add_column("Bar", min_width=20)
+
+    for name, share in sorted(shares.items(), key=lambda x: -x[1]):
+        bar_len = int(share * 40)
+        bar = "[green]" + "=" * bar_len + "[/green]" + " " * (40 - bar_len)
+        table.add_row(name, f"{share:.1%}", bar)
+
+    console.print(table)
+
+
+@app.command(name="generic-optimize")
+def generic_optimize_cmd(
+    category_yaml: Annotated[Path, typer.Argument(help="Path to category YAML")],
+    design_path: Annotated[Path, typer.Argument(help="Path to generic design JSON")],
+    responses_path: Annotated[Path, typer.Argument(help="Path to response CSV")],
+    focal_path: Annotated[Path, typer.Argument(help="JSON defining focal product (price swept)")],
+    competitors_path: Annotated[
+        Path | None,
+        typer.Option("--competitors", "-c", help="JSON defining competitor products"),
+    ] = None,
+    market_size: Annotated[int, typer.Option("--market-size", "-m")] = 1_000_000,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Find the revenue-maximizing price for a product in any YAML category.
+
+    Sweeps the focal product across all price levels defined in the YAML,
+    computing market share and expected revenue at each point.
+    """
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        GenericProfile,
+        fit_generic_mnl,
+        load_category_config,
+        optimize_generic_price,
+        read_generic_responses_csv,
+    )
+
+    for path in [category_yaml, design_path, responses_path, focal_path]:
+        if not path.exists():
+            _fail(f"File not found: {path}")
+            return
+
+    config = load_category_config(category_yaml)
+    design = GenericDesign.model_validate_json(design_path.read_text(encoding="utf-8"))
+    responses = read_generic_responses_csv(responses_path)
+    result = fit_generic_mnl(design, config, responses)
+
+    focal_raw: dict[str, Any] = json.loads(focal_path.read_text(encoding="utf-8"))
+    focal_raw.pop("name", None)
+    focal_product = GenericProfile(**focal_raw)
+
+    competitors: list[tuple[str, GenericProfile]] = []
+    if competitors_path and competitors_path.exists():
+        for item in json.loads(competitors_path.read_text(encoding="utf-8")):
+            name = item.pop("name")
+            competitors.append((name, GenericProfile(**item)))
+
+    opt = optimize_generic_price(result, config, focal_product, competitors, market_size)
+
+    if as_json:
+        payload: dict[str, Any] = {
+            "optimal_price": opt.optimal_price,
+            "optimal_share": opt.optimal_share,
+            "optimal_revenue": opt.optimal_revenue,
+            "market_size": opt.market_size,
+            "price_unit": opt.price_unit,
+            "ladder": [
+                {"price": p.price, "share": p.share, "revenue": p.revenue}
+                for p in opt.ladder
+            ],
+        }
+        typer.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    from rich.table import Table
+
+    console = Console()
+    console.print(
+        f"\n[bold green]Optimal Price: {opt.optimal_price:,.0f}[/bold green]"
+        f"  ({opt.price_unit})"
+        f"  share={opt.optimal_share:.1%}, "
+        f"revenue={opt.optimal_revenue:,}\n"
+    )
+
+    table = Table(title="Price Ladder", show_lines=False)
+    table.add_column(f"Price ({opt.price_unit})", justify="right")
+    table.add_column("Share", justify="right")
+    table.add_column("Revenue", justify="right")
+    table.add_column("Bar", min_width=30)
+
+    max_rev = max(p.revenue for p in opt.ladder) if opt.ladder else 0
+    for pp in opt.ladder:
+        bar_len = int(pp.revenue / max_rev * 30) if max_rev > 0 else 0
+        is_opt = pp.price == opt.optimal_price
+        prefix = "[bold green]*[/bold green] " if is_opt else "  "
+        bar = prefix + "[cyan]" + "=" * bar_len + "[/cyan]"
+        table.add_row(
+            f"{pp.price:,.0f}",
+            f"{pp.share:.1%}",
+            f"{pp.revenue:,}",
+            bar,
+        )
+
+    console.print(table)
 
 
 if __name__ == "__main__":

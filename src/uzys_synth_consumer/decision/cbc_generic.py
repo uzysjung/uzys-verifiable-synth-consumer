@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import csv
 import itertools
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,9 @@ __all__ = [
     "GenericDesign",
     "GenericDesignConfig",
     "GenericEstimationResult",
+    "GenericMarketPoint",
+    "GenericPriceOptimizationResult",
+    "GenericPricePoint",
     "GenericProfile",
     "compute_generic_wtp",
     "encode_generic_profile",
@@ -42,7 +46,9 @@ __all__ = [
     "generate_generic_design",
     "get_coef_names",
     "load_category_config",
+    "optimize_generic_price",
     "read_generic_responses_csv",
+    "simulate_generic_market_share",
     "simulate_generic_responses",
     "write_generic_responses_csv",
 ]
@@ -536,3 +542,123 @@ def read_generic_responses_csv(path: str | Path) -> list[tuple[str, str, int]]:
                 (row["respondent_id"], row["task_id"], int(row["chosen_profile_idx"]))
             )
     return responses
+
+
+# ---------------------------------------------------------------------------
+# Market simulation (MNL share-of-preference)
+# ---------------------------------------------------------------------------
+
+
+def simulate_generic_market_share(
+    result: GenericEstimationResult,
+    config: CategoryConfig,
+    products: list[tuple[str, GenericProfile]],
+) -> dict[str, float]:
+    """Predict market shares for competing products via MNL choice rule.
+
+    share_j = exp(V_j) / sum_k exp(V_k), where V = X @ betas.
+
+    Args:
+        result: Fitted estimation result with part-worths.
+        config: Category configuration (for encoding profiles).
+        products: List of (product_name, profile) pairs.
+
+    Returns:
+        Dict mapping product names to predicted shares (sum = 1.0).
+    """
+    names = [name for name, _ in products]
+    profiles = [profile for _, profile in products]
+    x_matrix = np.stack([encode_generic_profile(p, config) for p in profiles])
+    utilities = x_matrix @ result.coef
+    exp_u = np.exp(utilities - utilities.max())
+    shares = exp_u / exp_u.sum()
+    return {names[i]: float(shares[i]) for i in range(len(names))}
+
+
+# ---------------------------------------------------------------------------
+# Price optimization (revenue-maximizing sweep)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class GenericPricePoint:
+    """One row in a generic price-optimization ladder."""
+
+    price: float
+    share: float
+    revenue: int
+
+
+@dataclass(frozen=True)
+class GenericMarketPoint:
+    """One product's market share result."""
+
+    name: str
+    share: float
+
+
+@dataclass(frozen=True)
+class GenericPriceOptimizationResult:
+    """Output of :func:`optimize_generic_price`."""
+
+    ladder: tuple[GenericPricePoint, ...]
+    optimal_price: float
+    optimal_share: float
+    optimal_revenue: int
+    market_size: int
+    price_unit: str
+
+
+def optimize_generic_price(
+    result: GenericEstimationResult,
+    config: CategoryConfig,
+    focal_product: GenericProfile,
+    competitors: list[tuple[str, GenericProfile]] | None = None,
+    market_size: int = 1_000_000,
+) -> GenericPriceOptimizationResult:
+    """Find the revenue-maximizing price for a focal product.
+
+    Sweeps the focal product across all price levels defined in the YAML
+    config, computing market share and expected revenue at each point::
+
+        revenue = price * share * market_size
+
+    Args:
+        result: Fitted estimation result with part-worths.
+        config: Category configuration (must have a price attribute).
+        focal_product: Product template; its price attribute is overridden
+            with each YAML-defined price level.
+        competitors: Fixed competitor set as (name, profile) pairs.
+        market_size: Total addressable market in customers.
+
+    Returns:
+        :class:`GenericPriceOptimizationResult` with full ladder and optimum.
+    """
+    price_attr = config.price_attr
+    if price_attr is None:
+        raise ValueError(f"Category '{config.category}' has no price attribute")
+    if competitors is None:
+        competitors = []
+
+    price_name = price_attr.name
+    price_levels = [float(lv) for lv in price_attr.levels]
+
+    ladder: list[GenericPricePoint] = []
+    for price in price_levels:
+        variant = focal_product.model_copy(update={price_name: price})
+        products = [("focal", variant), *list(competitors)]
+        shares = simulate_generic_market_share(result, config, products)
+        focal_share = shares["focal"]
+        revenue = int(price * focal_share * market_size)
+        ladder.append(GenericPricePoint(price=price, share=focal_share, revenue=revenue))
+
+    best = max(ladder, key=lambda p: p.revenue)
+
+    return GenericPriceOptimizationResult(
+        ladder=tuple(ladder),
+        optimal_price=best.price,
+        optimal_share=best.share,
+        optimal_revenue=best.revenue,
+        market_size=market_size,
+        price_unit=price_name,
+    )

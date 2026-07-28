@@ -26,7 +26,7 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uv sync --all-extras` | – | Install all deps (dev + rbridge + datascience) |
 | `uv run poe lint` | – | ruff check (E/W/F/I/B/C4/UP/RUF/SIM selected) |
 | `uv run poe typecheck` | – | mypy strict |
-| `uv run poe test` | – | pytest (**433 tests**, all green at HEAD) |
+| `uv run poe test` | – | pytest (**459 tests**, all green at HEAD) |
 | `uzys research-sources` | ✅ | survey data_sources.yaml catalog |
 | `uzys download-data` | ✅ | show ingestion procedures + verify SHA-256 |
 | `uzys validate-raw-data` | ✅ | validate variable harmonization coverage |
@@ -44,6 +44,8 @@ Empirical justification: 15 of 18 LLM-persona papers refute LLM-only synthetic r
 | `uzys calibrate` | ✅ | KISDI multi-domain calibration (6 domains, 8,682 panelists) |
 | `uzys generic-survey` | ✅ | YAML-driven generic CBC design (ecommerce/fintech/etc) |
 | `uzys generic-analyze` | ✅ | YAML-driven generic CBC analysis + WTP |
+| `uzys generic-market` | ✅ | YAML-driven generic market share simulation |
+| `uzys generic-optimize` | ✅ | YAML-driven generic revenue-maximizing price sweep |
 
 ## Architectural decisions (load-bearing)
 
