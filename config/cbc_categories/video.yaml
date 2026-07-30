@@ -24,7 +24,7 @@ attributes:
     type: categorical
 
 prior_betas:
-  monthly_fee_krw: -0.0003
+  monthly_fee_krw: -0.0001
   max_resolution_4k: 0.10
   max_resolution_8k: 0.25
   simultaneous_streams_two: 0.05

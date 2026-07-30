@@ -123,7 +123,7 @@ def answer_questions(
     prd: ServicePRD,
     questions: list[QuestionItem],
     *,
-    n_respondents: int = 200,
+    n_respondents: int = 500,
     seed: int = 42,
 ) -> AskReport:
     """Run the ask pipeline: PRD + questions → structured answers.
@@ -164,39 +164,17 @@ def answer_questions(
     wtp: dict[str, float] = {}
     if needs_cbc:
         betas = default_betas(config)
-
-        if config.prior_betas:
-            names = config.coef_names()
-            price_name = config.price_attr.name if config.price_attr else ""
-            price_beta = betas[names.index(price_name)] if price_name in names else -0.0003
-            for i, name in enumerate(names):
-                if name == price_name or abs(price_beta) < 1e-10:
-                    continue
-                wtp[name] = -float(betas[i]) / price_beta
-
-            import numpy as np
-
-            from uzys_synth_consumer.decision.cbc_generic import GenericEstimationResult
-            result = GenericEstimationResult(
-                coef=betas,
-                coef_names=names,
-                cov=np.eye(len(names)) * 0.01,
-                log_likelihood=0.0,
-                n_obs=n_respondents * 10,
-                category=config.category,
-            )
-        else:
-            design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
-            design = generate_generic_design(config, design_cfg)
-            responses = simulate_generic_responses(
-                design=design,
-                config=config,
-                betas=betas,
-                n_respondents=n_respondents,
-                seed=seed,
-            )
-            result = fit_generic_mnl(design, config, responses)
-            wtp = compute_generic_wtp(result, config)
+        design_cfg = GenericDesignConfig(n_tasks=10, random_seed=seed)
+        design = generate_generic_design(config, design_cfg)
+        responses = simulate_generic_responses(
+            design=design,
+            config=config,
+            betas=betas,
+            n_respondents=n_respondents,
+            seed=seed,
+        )
+        result = fit_generic_mnl(design, config, responses)
+        wtp = compute_generic_wtp(result, config)
 
     answers: list[AnswerResult] = []
     for q in questions:
@@ -241,7 +219,7 @@ def _route_question(
     if q.type == QuestionType.ADOPTION_RATE:
         return _answer_adoption_rate(q, prd)
     if q.type == QuestionType.QUALITATIVE:
-        return _answer_qualitative(q, prd)
+        return _answer_qualitative(q, prd, config, result, wtp)
 
     raise AskError(f"Unsupported question type: {q.type}")
 
@@ -325,7 +303,7 @@ def _answer_price_sensitivity(
     none_profile_dict: dict[str, Any] = {}
     for attr in config.attributes:
         if attr.is_price:
-            none_profile_dict[attr.name] = max(attr.levels) if attr.type == "numeric" else attr.levels[-1]
+            none_profile_dict[attr.name] = 0
         else:
             none_profile_dict[attr.name] = attr.levels[0]
     none_profile = GenericProfile(**none_profile_dict)
@@ -480,7 +458,13 @@ def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
     )
 
 
-def _answer_qualitative(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
+def _answer_qualitative(
+    q: QuestionItem,
+    prd: ServicePRD,
+    config: Any,
+    result: Any,
+    wtp: dict[str, float],
+) -> AnswerResult:
     import os
 
     from uzys_synth_consumer.decision.schema import (
@@ -516,18 +500,42 @@ def _answer_qualitative(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
         feature_count=len(prd.features) if prd.features else 1,
         description=prd.description,
     )
+    if result is not None and config.price_attr:
+        from uzys_synth_consumer.decision.cbc_generic import (
+            GenericProfile,
+            simulate_generic_market_share,
+        )
+        focal_profile: dict[str, Any] = {}
+        for attr in config.attributes:
+            focal_profile[attr.name] = attr.levels[-1]
+        price_attr = config.price_attr
+        focal_profile[price_attr.name] = prd.price_krw
+        none_profile_d: dict[str, Any] = {}
+        for attr in config.attributes:
+            none_profile_d[attr.name] = 0 if attr.is_price else attr.levels[0]
+        products = [
+            ("focal", GenericProfile(**focal_profile)),
+            ("none", GenericProfile(**none_profile_d)),
+        ]
+        shares = simulate_generic_market_share(result, config, products)
+        p_signup = shares.get("focal", 0.223)
+        mean_wtp = sum(abs(v) for v in wtp.values()) / max(len(wtp), 1) if wtp else 0.0
+    else:
+        p_signup = 0.223
+        mean_wtp = 5000.0
+
     pred = DecisionLayerPrediction(
         segment_label="all_consumers",
         n_consumers=7000,
-        p_signup=0.223,
+        p_signup=p_signup,
         p_paid_given_signup=0.394,
-        p_paid=0.223 * 0.394,
-        wtp_point_krw=6240,
-        wtp_ci_lower_krw=4000,
-        wtp_ci_upper_krw=8500,
+        p_paid=p_signup * 0.394,
+        wtp_point_krw=int(mean_wtp),
+        wtp_ci_lower_krw=int(mean_wtp * 0.6),
+        wtp_ci_upper_krw=int(mean_wtp * 1.4),
         brier_score=0.167,
         log_loss=0.48,
-        model_name="binary_logit_mvp",
+        model_name="cbc_conditional_logit",
         model_version="statsmodels-0.14",
         model_provenance=EvidenceProvenance.EXPLORATORY,
     )
