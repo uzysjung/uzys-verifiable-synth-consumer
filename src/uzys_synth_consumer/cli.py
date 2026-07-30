@@ -1963,5 +1963,126 @@ def ask_cmd(
         _fail(f"ask failed: {e}")
 
 
+@app.command(name="import-responses")
+def import_responses_cmd(
+    category_yaml: Annotated[str, typer.Argument(help="Category YAML path")],
+    design_path: Annotated[str, typer.Argument(help="Design JSON path")],
+    responses_path: Annotated[str, typer.Argument(help="Real CBC responses CSV path")],
+    holdout_ratio: Annotated[float, typer.Option(help="Holdout fraction (0-1)")] = 0.2,
+    seed: Annotated[int, typer.Option(help="Random seed for split")] = 42,
+) -> None:
+    """Import real CBC responses, validate via holdout, and compute WTP.
+
+    Splits respondents into train/holdout, fits conditional logit on
+    train, and predicts holdout choices. If hit rate exceeds the
+    threshold (>1/n_profiles + 5pp), provenance is promoted to VALIDATED.
+    """
+    import numpy as np
+    from rich.table import Table
+
+    from uzys_synth_consumer.decision.cbc_generic import (
+        GenericDesign,
+        compute_generic_wtp,
+        encode_generic_profile,
+        fit_generic_mnl,
+        load_category_config,
+        read_generic_responses_csv,
+    )
+
+    try:
+        config = load_category_config(category_yaml)
+        design = GenericDesign.model_validate_json(
+            Path(design_path).read_text(encoding="utf-8")
+        )
+        responses = read_generic_responses_csv(responses_path)
+
+        if len(responses) < 100:
+            _fail(f"Too few responses ({len(responses)}). Need ≥100 for holdout validation.")
+
+        respondent_ids = sorted({rid for rid, _, _ in responses})
+        rng = np.random.default_rng(seed)
+        rng.shuffle(respondent_ids)
+        n_holdout = max(1, int(len(respondent_ids) * holdout_ratio))
+        holdout_ids = set(respondent_ids[:n_holdout])
+        train_ids = set(respondent_ids[n_holdout:])
+
+        train_resp = [(r, t, c) for r, t, c in responses if r in train_ids]
+        holdout_resp = [(r, t, c) for r, t, c in responses if r in holdout_ids]
+
+        _console.print(
+            f"\n[bold cyan]Import-Responses: {config.category}[/bold cyan]"
+            f"  ({len(respondent_ids)} respondents → "
+            f"{len(train_ids)} train / {len(holdout_ids)} holdout)\n"
+        )
+
+        result = fit_generic_mnl(design, config, train_resp)
+        wtp = compute_generic_wtp(result, config)
+
+        task_lookup = {t.task_id: t for t in design.tasks}
+        n_correct = 0
+        n_total = 0
+        for _rid, tid, chosen_idx in holdout_resp:
+            if tid not in task_lookup:
+                continue
+            task = task_lookup[tid]
+            x_task = np.stack([encode_generic_profile(p, config) for p in task.profiles])
+            utilities = x_task @ result.coef
+            predicted = int(np.argmax(utilities))
+            if predicted == chosen_idx:
+                n_correct += 1
+            n_total += 1
+
+        hit_rate = n_correct / n_total if n_total > 0 else 0.0
+        n_profiles = len(design.tasks[0].profiles) if design.tasks else 3
+        random_baseline = 1.0 / n_profiles
+        threshold = random_baseline + 0.05
+
+        if hit_rate >= threshold:
+            provenance = "VALIDATED"
+            verdict = f"PASS (hit rate {hit_rate:.1%} > {threshold:.1%} threshold)"
+        else:
+            provenance = "EXPLORATORY"
+            verdict = f"BELOW THRESHOLD (hit rate {hit_rate:.1%} ≤ {threshold:.1%})"
+
+        _console.print(f"  Holdout validation: {verdict}")
+        _console.print(f"  Random baseline: {random_baseline:.1%} ({n_profiles} alternatives)")
+        _console.print(f"  Log-likelihood: {result.log_likelihood:.2f}")
+        _console.print(f"  N obs (train): {result.n_obs:,}")
+        _console.print(f"  Provenance: [{provenance}]")
+
+        _console.print("\n  [bold]Conditional Logit — Recovered Part-Worths[/bold]")
+        pw_table = Table(title=f"WTP ({provenance})")
+        pw_table.add_column("Attribute", style="cyan")
+        pw_table.add_column("Estimate", justify="right")
+        pw_table.add_column("Std. Err", justify="right")
+        pw_table.add_column("WTP (원)", justify="right")
+
+        for i, name in enumerate(result.coef_names):
+            se = result.std_errors[i] if i < len(result.std_errors) else 0.0
+            wtp_val = wtp.get(name, 0.0)
+            wtp_str = f"{wtp_val:+,.0f}" if abs(wtp_val) < 1e15 else "inf"
+            pw_table.add_row(
+                name,
+                f"{result.coef[i]:+.4f}",
+                f"{se:.4f}",
+                wtp_str,
+            )
+        _console.print(pw_table)
+
+        if provenance == "VALIDATED":
+            _console.print(
+                "\n  [green]✓ VALIDATED — real CBC holdout passed. "
+                "WTP values are decision-grade.[/green]\n"
+            )
+        else:
+            _console.print(
+                "\n  [yellow]⚠ EXPLORATORY — holdout hit rate below threshold. "
+                "Results are directional only.[/yellow]\n"
+            )
+
+    except Exception as e:
+        _fail(f"import-responses failed: {e}")
+
+
 if __name__ == "__main__":
     app()
