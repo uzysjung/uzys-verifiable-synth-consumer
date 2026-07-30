@@ -72,3 +72,7 @@ questions:
   - id: q8
     type: qualitative
     text: "왜 20대 직장인이 이 서비스에 소극적인가?"
+
+  - id: q9
+    type: segment_analysis
+    text: "연령대별 가입 의향과 주요 WTP는?"
