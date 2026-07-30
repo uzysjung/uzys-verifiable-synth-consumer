@@ -1902,7 +1902,7 @@ def mxl_estimate_cmd(
 def ask_cmd(
     prd_path: Annotated[str, typer.Argument(help="PRD YAML file path")],
     questions_path: Annotated[str, typer.Argument(help="Questions YAML file path")],
-    respondents: Annotated[int, typer.Option(help="Number of synthetic respondents")] = 200,
+    respondents: Annotated[int, typer.Option(help="Number of synthetic respondents")] = 500,
     seed: Annotated[int, typer.Option(help="Random seed")] = 42,
     json_output: Annotated[bool, typer.Option("--json", help="JSON output")] = False,
 ) -> None:
