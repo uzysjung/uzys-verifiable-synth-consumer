@@ -22,3 +22,14 @@ attributes:
   - name: messaging
     levels: [text_only, media_rich, integrated_apps]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.0003
+  ad_exposure_moderate: -0.10
+  ad_exposure_frequent: -0.25
+  privacy_level_enhanced: 0.15
+  privacy_level_maximum: 0.25
+  feed_control_algorithm: 0.10
+  feed_control_curated: 0.20
+  messaging_media_rich: 0.15
+  messaging_integrated_apps: 0.25

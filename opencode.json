@@ -34,18 +34,15 @@
     },
     "librarian": {
       "mode": "subagent",
-      "description": "Reference research agent for external docs, OSS examples, web research. Project override: forces GLM 5.2 (global default pointed at a broken model ID).",
-      "model": "zai-coding-plan/glm-5.2"
+      "description": "Reference research agent for external docs, OSS examples, web research."
     },
     "explore": {
       "mode": "subagent",
-      "description": "Contextual codebase grep agent. Project override: forces GLM 5.2.",
-      "model": "zai-coding-plan/glm-5.2"
+      "description": "Contextual codebase grep agent."
     },
     "general": {
       "mode": "subagent",
-      "description": "General-purpose parallel research/exec agent. Project override: forces GLM 5.2.",
-      "model": "zai-coding-plan/glm-5.2"
+      "description": "General-purpose parallel research/exec agent."
     }
   },
   "plugin": [],

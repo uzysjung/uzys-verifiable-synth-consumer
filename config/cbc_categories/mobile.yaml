@@ -22,3 +22,14 @@ attributes:
   - name: roaming
     levels: [none, asia_pack, global]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.00003
+  data_allowance_unlimited_slow: 0.20
+  data_allowance_unlimited_5g: 0.30
+  speed_class_5g_standard: 0.15
+  speed_class_5g_premium: 0.25
+  family_discount_dual: 0.10
+  family_discount_family_5: 0.20
+  roaming_asia_pack: 0.10
+  roaming_global: 0.20

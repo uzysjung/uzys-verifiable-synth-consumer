@@ -22,3 +22,14 @@ attributes:
   - name: platform
     levels: [mobile_only, pc_console, cross_platform]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.0001
+  game_library_aaa_mix: 0.15
+  game_library_premium_all: 0.30
+  resolution_1440p_60fps: 0.15
+  resolution_4k_60fps: 0.25
+  multiplayer_co_op: 0.15
+  multiplayer_full_online: 0.25
+  platform_pc_console: 0.15
+  platform_cross_platform: 0.25
