@@ -1905,6 +1905,7 @@ def ask_cmd(
     respondents: Annotated[int, typer.Option(help="Number of synthetic respondents")] = 500,
     seed: Annotated[int, typer.Option(help="Random seed")] = 42,
     json_output: Annotated[bool, typer.Option("--json", help="JSON output")] = False,
+    output: Annotated[str | None, typer.Option("--output", "-o", help="Save report to file (JSON)")] = None,
 ) -> None:
     """Answer user questions about a service using synthetic consumers.
 
@@ -1933,10 +1934,22 @@ def ask_cmd(
         if not questions:
             _fail(f"No questions found in {questions_path}")
 
+        for q in questions:
+            if q.type == "feature_compare" and len(q.features) < 2:
+                _fail(f"Question '{q.id}' (feature_compare) needs ≥2 features")
+            if q.type == "market_share" and not q.products:
+                _fail(f"Question '{q.id}' (market_share) needs products list")
+
         report = answer_questions(prd, questions, n_respondents=respondents, seed=seed)
 
         if json_output:
             _console.print_json(report.model_dump_json())
+
+        if output:
+            Path(output).write_text(report.model_dump_json(indent=2), encoding="utf-8")
+            _console.print(f"  [dim]→ saved to {output}[/dim]")
+
+        if json_output and not output:
             return
 
         _console.print(

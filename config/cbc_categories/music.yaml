@@ -22,3 +22,14 @@ attributes:
   - name: recommendation
     levels: [basic, personalized, ai_curated]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.0001
+  audio_quality_lossless_cd: 0.15
+  audio_quality_hi_res: 0.25
+  library_size_asian_pop: 0.10
+  library_size_global: 0.25
+  offline_mode_downloads: 0.20
+  offline_mode_unlimited: 0.30
+  recommendation_personalized: 0.10
+  recommendation_ai_curated: 0.20

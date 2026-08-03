@@ -22,3 +22,14 @@ attributes:
   - name: return_policy
     levels: [no_return, 7day, 30day_free]
     type: categorical
+
+prior_betas:
+  delivery_fee_krw: -0.0004
+  delivery_speed_next_day: 0.15
+  delivery_speed_standard_3to5: -0.10
+  product_selection_broad: 0.10
+  product_selection_comprehensive: 0.25
+  membership_monthly_paid: 0.10
+  membership_annual_paid: 0.20
+  return_policy_7day: 0.10
+  return_policy_30day_free: 0.25

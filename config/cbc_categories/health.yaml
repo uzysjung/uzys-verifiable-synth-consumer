@@ -22,3 +22,14 @@ attributes:
   - name: community
     levels: [solo, challenges, social_feed]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.0001
+  content_type_strength_yoga: 0.15
+  content_type_full_spectrum: 0.25
+  coaching_ai_feedback: 0.20
+  coaching_live_trainer: 0.30
+  device_sync_wearable: 0.15
+  device_sync_full_ecosystem: 0.25
+  community_challenges: 0.10
+  community_social_feed: 0.15

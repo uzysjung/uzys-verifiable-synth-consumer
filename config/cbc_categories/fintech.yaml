@@ -22,3 +22,14 @@ attributes:
   - name: bank_integration
     levels: [single_bank, multi_bank, all_banks]
     type: categorical
+
+prior_betas:
+  monthly_fee_krw: -0.001
+  transfer_limit_1m_per_day: 0.15
+  transfer_limit_unlimited: 0.25
+  security_biometric: 0.15
+  security_fido_cert: 0.25
+  rewards_points_1pct: 0.10
+  rewards_cashback_2pct: 0.25
+  bank_integration_multi_bank: 0.15
+  bank_integration_all_banks: 0.30

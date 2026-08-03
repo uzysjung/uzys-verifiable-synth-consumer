@@ -22,3 +22,14 @@ attributes:
   - name: membership
     levels: [none, pass_monthly, pass_annual]
     type: categorical
+
+prior_betas:
+  base_fare_krw: -0.0003
+  wait_time_five_min: -0.10
+  wait_time_ten_min: -0.20
+  vehicle_class_premium: 0.15
+  vehicle_class_van: 0.25
+  safety_features_driver_verified: 0.15
+  safety_features_live_tracking: 0.25
+  membership_pass_monthly: 0.10
+  membership_pass_annual: 0.20
