@@ -1970,6 +1970,8 @@ def ask_cmd(
             f"실제 설문(n≥300) 전까지 참고용.[/dim]\n"
         )
 
+    except typer.Exit:
+        raise
     except AskError as e:
         _fail(str(e))
     except Exception as e:
@@ -2093,6 +2095,8 @@ def import_responses_cmd(
                 "Results are directional only.[/yellow]\n"
             )
 
+    except typer.Exit:
+        raise
     except Exception as e:
         _fail(f"import-responses failed: {e}")
 
