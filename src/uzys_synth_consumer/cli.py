@@ -1939,6 +1939,8 @@ def ask_cmd(
                 _fail(f"Question '{q.id}' (feature_compare) needs ≥2 features")
             if q.type == "market_share" and not q.products:
                 _fail(f"Question '{q.id}' (market_share) needs products list")
+            if q.type == "optimal_price" and not q.products:
+                _fail(f"Question '{q.id}' (optimal_price) needs competitors to produce meaningful results")
 
         report = answer_questions(prd, questions, n_respondents=respondents, seed=seed)
 

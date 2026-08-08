@@ -229,6 +229,8 @@ def _route_question(
 
 
 def _fmt_krw(v: float) -> str:
+    if abs(v) == float("inf"):
+        return "N/A"
     return f"{v:+,.0f}"
 
 
@@ -244,7 +246,7 @@ def _answer_wtp(q: QuestionItem, wtp: dict[str, float]) -> AnswerResult:
         question_text=q.text,
         question_type=q.type,
         answer=answer_text,
-        detail=subset,
+        detail={k: v for k, v in subset.items() if abs(v) != float("inf")},
     )
 
 
@@ -381,8 +383,9 @@ def _answer_optimal_price(
     focal = GenericProfile(**focal_def)
     competitors: list[tuple[str, GenericProfile]] = []
     for p in q.products:
-        name = p.pop("name", "competitor")
-        competitors.append((name, GenericProfile(**p)))
+        p_copy = dict(p)
+        name = p_copy.pop("name", "competitor")
+        competitors.append((name, GenericProfile(**p_copy)))
     opt = optimize_generic_price(
         result=result,
         config=config,
@@ -644,11 +647,11 @@ def _answer_segment_analysis(
 
         for i, name in enumerate(coef_names):
             if name == price_name:
-                seg_betas[i] = base_betas[i] * (1.0 + 0.3 * log_income)
+                seg_betas[i] = base_betas[i] * max(0.01, 1.0 + 0.3 * log_income)
             elif any(w in name.lower() for w in ("comprehensive", "8k", "uhd", "four")):
-                seg_betas[i] = base_betas[i] * (1.0 - 0.4 * age_centered)
+                seg_betas[i] = base_betas[i] * max(0.0, 1.0 - 0.4 * age_centered)
             elif any(w in name.lower() for w in ("ad_", "limited")):
-                seg_betas[i] = base_betas[i] * (1.0 - 0.2 * age_centered)
+                seg_betas[i] = base_betas[i] * max(0.0, 1.0 - 0.2 * age_centered)
 
         from uzys_synth_consumer.decision.cbc_generic import GenericEstimationResult
         seg_result = GenericEstimationResult(
