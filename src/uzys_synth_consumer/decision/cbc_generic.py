@@ -132,8 +132,8 @@ class GenericDesignConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     n_tasks: int = 10
-    n_profiles: int = 3
-    n_optimization_restarts: int = 10
+    n_profiles: int = Field(default=3, ge=2)
+    n_optimization_restarts: int = Field(default=10, ge=1)
     random_seed: int = 42
 
 
@@ -226,6 +226,10 @@ def encode_generic_profile(
             vec.append(float(val))
         else:
             levels = [str(lv) for lv in attr.levels]
+            if str(val) not in levels:
+                raise ValueError(
+                    f"Value '{val}' not in levels {levels} for attribute '{attr.name}'"
+                )
             idx = levels.index(str(val))
             for j in range(1, len(levels)):
                 vec.append(1.0 if idx == j else 0.0)

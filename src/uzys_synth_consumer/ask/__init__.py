@@ -309,6 +309,9 @@ def _answer_price_sensitivity(
 
     prices = q.price_points if q.price_points else [0, 9900, 14900, 19900, 24900]
     focal_def = q.focal_product or {}
+    if not focal_def:
+        for attr in config.attributes:
+            focal_def[attr.name] = attr.levels[-1]
     lines: list[str] = []
     detail: dict[str, float] = {}
 
@@ -386,6 +389,9 @@ def _answer_optimal_price(
     )
 
     focal_def = q.focal_product or {}
+    if not focal_def:
+        for attr in config.attributes:
+            focal_def[attr.name] = attr.levels[-1]
     focal = GenericProfile(**focal_def)
     competitors: list[tuple[str, GenericProfile]] = []
     for p in q.products:
@@ -458,8 +464,8 @@ def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
             )
             detail = {row["age_group"]: row["rate"] for row in rates.to_dicts()}
             detail["overall"] = overall
-        except Exception:
-            answer_text = "KISDI 데이터 로드 실패. uzys verify-adoption 명령을 사용하세요."
+        except Exception as e:
+            answer_text = f"KISDI 데이터 로드 실패 ({e}). uzys verify-adoption 명령을 사용하세요."
             detail = {}
 
     return AnswerResult(
@@ -569,9 +575,9 @@ def _answer_qualitative(
             f"정성적 이유: {resp.qualitative_reason}"
         )
         provenance = "EXPLORATORY"
-    except Exception:
+    except Exception as e:
         answer_text = (
-            "LLM 호출 실패. OPENAI_API_KEY 확인 후 재시도하세요.\n"
+            f"LLM 호출 실패 ({e}). OPENAI_API_KEY 확인 후 재시도하세요.\n"
             f"서비스: {prd.service_name} — {prd.description}"
         )
         provenance = "EXPLORATORY"
@@ -648,7 +654,8 @@ def _answer_segment_analysis(
 
         seg_betas = base_betas.copy()
         mean_age = float(segment.select(pl.col("age").mean()).item())
-        mean_income = float(segment.select(pl.col("income_monthly_krw").mean()).item() or 3_000_000)
+        _income_raw = segment.select(pl.col("income_monthly_krw").mean()).item()
+        mean_income = float(_income_raw) if _income_raw is not None else 3_000_000.0
         age_centered = (mean_age - 40.0) / 15.0
         log_income = float(np.log(max(mean_income, 1.0) / 1_000_000.0))
 
