@@ -1925,10 +1925,14 @@ def ask_cmd(
     try:
         with open(prd_path, encoding="utf-8") as f:
             prd_data = yaml_lib.safe_load(f)
+        if not isinstance(prd_data, dict):
+            _fail(f"PRD file '{prd_path}' is empty or not a YAML mapping")
         prd = ServicePRD(**prd_data)
 
         with open(questions_path, encoding="utf-8") as f:
             q_data = yaml_lib.safe_load(f)
+        if not isinstance(q_data, dict):
+            _fail(f"Questions file '{questions_path}' is empty or not a YAML mapping")
         questions = [QuestionItem(**q) for q in q_data.get("questions", [])]
 
         if not questions:
@@ -1951,7 +1955,7 @@ def ask_cmd(
             Path(output).write_text(report.model_dump_json(indent=2), encoding="utf-8")
             _console.print(f"  [dim]→ saved to {output}[/dim]")
 
-        if json_output and not output:
+        if json_output or output:
             return
 
         _console.print(
@@ -2007,6 +2011,8 @@ def import_responses_cmd(
     )
 
     try:
+        if not (0.0 <= holdout_ratio <= 1.0):
+            _fail(f"holdout-ratio must be between 0 and 1, got {holdout_ratio}")
         config = load_category_config(category_yaml)
         design = GenericDesign.model_validate_json(
             Path(design_path).read_text(encoding="utf-8")
