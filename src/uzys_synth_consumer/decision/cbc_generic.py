@@ -468,9 +468,16 @@ def fit_generic_mnl(
 
     task_lookup = {t.task_id: t for t in design.tasks}
 
-    response_lookup: dict[tuple[str, str], int] = {
-        (rid, tid): chosen for rid, tid, chosen in responses
-    }
+    seen: set[tuple[str, str]] = set()
+    response_lookup: dict[tuple[str, str], int] = {}
+    for rid, tid, chosen in responses:
+        key = (rid, tid)
+        if key in seen:
+            raise ValueError(
+                f"Duplicate response for respondent={rid}, task={tid}"
+            )
+        seen.add(key)
+        response_lookup[key] = chosen
 
     endog: list[int] = []
     exog_rows: list[np.ndarray] = []
@@ -480,6 +487,11 @@ def fit_generic_mnl(
         if tid not in task_lookup:
             continue
         task = task_lookup[tid]
+        if not (0 <= chosen_idx < len(task.profiles)):
+            raise ValueError(
+                f"chosen_idx={chosen_idx} out of range [0, {len(task.profiles)}) "
+                f"for respondent={rid}, task={tid}"
+            )
         for j, profile in enumerate(task.profiles):
             endog.append(1 if j == chosen_idx else 0)
             exog_rows.append(encode_generic_profile(profile, config))
@@ -491,6 +503,15 @@ def fit_generic_mnl(
 
     model = ConditionalLogit(y, X, groups=g)
     result = model.fit(method="bfgs", disp=False, maxiter=200)
+
+    if hasattr(result, "mle_retvals") and isinstance(result.mle_retvals, dict) and not result.mle_retvals.get("converged", True):
+            import warnings
+            warnings.warn(
+                f"Conditional logit did not converge for category '{config.category}'. "
+                f"Results may be unreliable.",
+                UserWarning,
+                stacklevel=2,
+            )
 
     return GenericEstimationResult(
         coef=np.asarray(result.params, dtype=float),

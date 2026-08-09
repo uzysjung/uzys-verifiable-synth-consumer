@@ -213,10 +213,16 @@ def _route_question(
     if q.type == QuestionType.FEATURE_COMPARE:
         return _answer_feature_compare(q, wtp)
     if q.type == QuestionType.PRICE_SENSITIVITY:
+        if result is None:
+            raise AskError("price_sensitivity requires CBC estimation — add a CBC question type")
         return _answer_price_sensitivity(q, config, result, prd)
     if q.type == QuestionType.MARKET_SHARE:
+        if result is None:
+            raise AskError("market_share requires CBC estimation — add a CBC question type")
         return _answer_market_share(q, config, result, prd)
     if q.type == QuestionType.OPTIMAL_PRICE:
+        if result is None:
+            raise AskError("optimal_price requires CBC estimation — add a CBC question type")
         return _answer_optimal_price(q, config, result)
     if q.type == QuestionType.ADOPTION_RATE:
         return _answer_adoption_rate(q, prd)
@@ -414,8 +420,9 @@ def _answer_optimal_price(
 def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
     from pathlib import Path
 
-    pop_path = Path("data/raw/kisdi_media_panel/nia_population.csv")
-    if not pop_path.exists():
+    detail: dict[str, Any] = {}
+    cal_path = Path("data/raw/kisdi_media_panel/calibration_2024.csv")
+    if not cal_path.exists():
         answer_text = (
             "KISDI 검증 데이터가 없습니다. "
             "uzys verify-adoption 명령으로 확인하세요."
@@ -424,7 +431,7 @@ def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
         try:
             import polars as pl
 
-            kisdi = pl.read_csv("data/raw/kisdi_media_panel/calibration_2024.csv")
+            kisdi = pl.read_csv(str(cal_path))
             kisdi = kisdi.with_columns(
                 pl.when(pl.col("age") < 20).then(pl.lit("10-19"))
                 .when(pl.col("age") < 30).then(pl.lit("20-29"))
@@ -460,7 +467,7 @@ def _answer_adoption_rate(q: QuestionItem, prd: ServicePRD) -> AnswerResult:
         question_text=q.text,
         question_type=q.type,
         answer=answer_text,
-        detail=detail if "detail" in dir() else {},
+        detail=detail,
         provenance="VALIDATED",
     )
 
