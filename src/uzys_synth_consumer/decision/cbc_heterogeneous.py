@@ -226,6 +226,9 @@ def simulate_heterogeneous_cbc_responses(
         A :class:`CBCResponseSet` with ``population.height * len(design.tasks)``
         responses.
     """
+    if population.height == 0:
+        raise ValueError("Population DataFrame is empty — cannot simulate responses")
+
     if config is None:
         config = HeterogeneousCBCConfig()
 
