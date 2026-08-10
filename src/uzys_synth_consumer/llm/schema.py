@@ -133,7 +133,7 @@ NUMERIC_LEAK_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "bare_decimal",
-        re.compile(r"\d+\.\d+"),
+        re.compile(r"(?<![a-zA-Z])\d+\.\d+(?![a-zA-Z])"),
     ),
     (
         "statistical_notation",

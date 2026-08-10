@@ -109,8 +109,6 @@ def calibrate_from_kisdi(
     ott_raw = merged[adopt_col].to_list()
     y = np.array([1 if str(v) == adopt_val else 0 for v in ott_raw], dtype=int)
 
-    valid = (age > 0) & (y >= 0)
-    age, income, male, y = age[valid], income[valid], male[valid], y[valid]
     n = len(y)
 
     age_sq = age**2 / 100.0
@@ -187,7 +185,14 @@ def calibrate_all_domains(
                 adopt_val=spec["adopt_val"],
             )
             results[domain] = coeffs
-        except Exception:
+        except Exception as e:
+            import warnings
+
+            warnings.warn(
+                f"Domain '{domain}' calibration failed: {e}",
+                UserWarning,
+                stacklevel=2,
+            )
             continue
 
     return results
